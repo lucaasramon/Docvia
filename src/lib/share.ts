@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
+import { hasFeature } from "./plan";
 
 /** Prazos oferecidos ao criar um link (em dias; null = sem expiração). */
 export const SHARE_EXPIRY_OPTIONS = [7, 30, 90, null] as const;
@@ -17,7 +18,7 @@ export type ResolvedShare =
   | {
       ok: true;
       link: { id: string; token: string; allowDownload: boolean; allowQuestions: boolean; expiresAt: Date | null; pinned: boolean; createdBy: string; createdById: string };
-      document: { id: string; code: string; title: string; description: string | null; kind: string; status: string; projectName: string };
+      document: { id: string; code: string; title: string; description: string | null; kind: string; status: string; projectName: string; organizationId: string };
       version: {
         id: string;
         major: number;
@@ -37,10 +38,12 @@ export async function resolveShareLink(token: string): Promise<ResolvedShare> {
   if (!TOKEN_RE.test(token)) return { ok: false, reason: "not_found" };
   const link = await db.shareLink.findUnique({
     where: { token },
-    include: { document: { include: { project: { select: { name: true } } } }, createdBy: { select: { name: true } } },
+    include: { document: { include: { project: { select: { name: true, organizationId: true } } } }, createdBy: { select: { name: true } } },
   });
   if (!link || link.document.deletedAt) return { ok: false, reason: "not_found" };
   if (link.revokedAt) return { ok: false, reason: "revoked" };
+  // Plano sem links públicos (ex.: rebaixado): os links existentes deixam de abrir.
+  if (!(await hasFeature(link.document.project.organizationId, "publicLinks"))) return { ok: false, reason: "revoked" };
   if (link.expiresAt && link.expiresAt < new Date()) return { ok: false, reason: "expired" };
 
   const version = await db.documentVersion.findFirst({
@@ -63,7 +66,7 @@ export async function resolveShareLink(token: string): Promise<ResolvedShare> {
       createdBy: link.createdBy.name,
       createdById: link.createdById,
     },
-    document: { id: d.id, code: d.code, title: d.title, description: d.description, kind: d.kind, status: d.status, projectName: d.project.name },
+    document: { id: d.id, code: d.code, title: d.title, description: d.description, kind: d.kind, status: d.status, projectName: d.project.name, organizationId: d.project.organizationId },
     version: {
       id: version.id,
       major: version.major,

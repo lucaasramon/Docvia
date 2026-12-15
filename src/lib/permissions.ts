@@ -12,7 +12,8 @@ export type ProjectAccess = {
 
 /**
  * Regras de acesso:
- * - Administradores do sistema podem tudo.
+ * - Tudo é isolado por organização: quem é de outra organização não vê nada.
+ * - Administradores da organização podem tudo dentro dela.
  * - Qualquer colaborador autenticado pode VISUALIZAR os projetos (é um canal interno),
  *   mas só membros EDITOR/OWNER podem alterar; apenas OWNER gerencia o projeto.
  * - Projeto arquivado é somente leitura para todos (inclusive admin). O responsável
@@ -20,12 +21,16 @@ export type ProjectAccess = {
  */
 export async function getProjectAccess(user: CurrentUser, projectId: string): Promise<ProjectAccess> {
   const [project, member] = await Promise.all([
-    db.project.findUnique({ where: { id: projectId }, select: { status: true } }),
+    db.project.findUnique({ where: { id: projectId }, select: { status: true, organizationId: true } }),
     user.role === "ADMIN"
       ? null
       : db.projectMember.findUnique({ where: { projectId_userId: { projectId, userId: user.id } }, select: { role: true } }),
   ]);
-  const writable = project?.status === "ATIVO";
+  // Projeto de outra organização (ou inexistente): nenhum acesso, nem para administrador.
+  if (!project || project.organizationId !== user.organizationId) {
+    return { role: null, canView: false, canEdit: false, canManage: false };
+  }
+  const writable = project.status === "ATIVO";
   if (user.role === "ADMIN") {
     return { role: "OWNER", canView: true, canEdit: writable, canManage: true };
   }

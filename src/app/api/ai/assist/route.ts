@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const { documentId, action, instruction, selection, documentText } = parsed.data;
   const spec: AiActionSpec = AI_ACTIONS[action];
 
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null }, include: { project: true } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } }, include: { project: true } });
   if (!doc) return NextResponse.json({ error: "Documento não encontrado." }, { status: 404 });
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canEdit) return NextResponse.json({ error: "Você não pode editar este documento." }, { status: 403 });
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   if (spec.needsInstruction && !instruction) return NextResponse.json({ error: "Descreva o que a IA deve fazer." }, { status: 400 });
 
   try {
-    assertAiAvailable(user.id);
+    await assertAiAvailable(user);
   } catch (e) {
     const err = e as AiError;
     return NextResponse.json({ error: err.message }, { status: err.status });

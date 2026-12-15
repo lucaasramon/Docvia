@@ -6,33 +6,38 @@ import { PrismaClient } from "../src/generated/prisma/client";
 const db = new PrismaClient({ adapter: new PrismaLibSql({ url: process.env.DATABASE_URL! }) });
 
 async function main() {
-  const passwordHash = await bcrypt.hash("fiep@2026", 10);
+  const passwordHash = await bcrypt.hash("docvia@2026", 10);
+  // Organização de demonstração (plano Profissional: libera aprovação, assinatura, links públicos e IA).
+  const org =
+    (await db.organization.findFirst({ where: { name: "Empresa Demonstração" } })) ??
+    (await db.organization.create({ data: { name: "Empresa Demonstração", plan: "PROFISSIONAL" } }));
   const users = [
-    { name: "Administrador do Sistema", email: "admin@fiep.org.br", role: "ADMIN", department: "TI" },
-    { name: "Ana Souza", email: "ana.souza@fiep.org.br", role: "MEMBER", department: "Arquitetura de Software" },
-    { name: "Bruno Lima", email: "bruno.lima@fiep.org.br", role: "MEMBER", department: "Desenvolvimento" },
-    { name: "Carla Mendes", email: "carla.mendes@fiep.org.br", role: "MEMBER", department: "Qualidade" },
+    { name: "Administrador do Sistema", email: "admin@docvia.com", role: "ADMIN", department: "TI" },
+    { name: "Ana Souza", email: "ana.souza@docvia.com", role: "MEMBER", department: "Arquitetura de Software" },
+    { name: "Bruno Lima", email: "bruno.lima@docvia.com", role: "MEMBER", department: "Desenvolvimento" },
+    { name: "Carla Mendes", email: "carla.mendes@docvia.com", role: "MEMBER", department: "Qualidade" },
   ];
   const created: Record<string, string> = {};
   for (const u of users) {
-    const user = await db.user.upsert({ where: { email: u.email }, update: {}, create: { ...u, passwordHash } });
+    const user = await db.user.upsert({ where: { email: u.email }, update: {}, create: { ...u, passwordHash, organizationId: org.id } });
     created[u.email] = user.id;
   }
 
-  if ((await db.project.count()) > 0) {
+  if ((await db.project.count({ where: { organizationId: org.id } })) > 0) {
     console.log("Projetos já existem; seed de exemplo ignorado.");
     return;
   }
 
-  const ana = created["ana.souza@fiep.org.br"];
-  const bruno = created["bruno.lima@fiep.org.br"];
-  const carla = created["carla.mendes@fiep.org.br"];
+  const ana = created["ana.souza@docvia.com"];
+  const bruno = created["bruno.lima@docvia.com"];
+  const carla = created["carla.mendes@docvia.com"];
 
   const project = await db.project.create({
     data: {
+      organizationId: org.id,
       code: "PRJ-0001",
-      name: "Portal Matrícula Já",
-      description: "Documentação funcional e técnica do portal de matrículas do SESI/SENAI.",
+      name: "Portal do Cliente",
+      description: "Documentação funcional e técnica do portal de autoatendimento para clientes.",
       createdById: ana,
       members: {
         create: [
@@ -44,8 +49,8 @@ async function main() {
     },
   });
 
-  const v1 = `<h1>Especificação de Requisitos</h1><h2>1. Objetivo</h2><p>Permitir que alunos realizem a matrícula online.</p><h2>2. Requisitos funcionais</h2><ul><li><p>RF01 - Cadastro do aluno</p></li><li><p>RF02 - Escolha da turma</p></li></ul>`;
-  const v2 = `<h1>Especificação de Requisitos</h1><h2>1. Objetivo</h2><p>Permitir que alunos e responsáveis realizem a matrícula online, com pagamento integrado.</p><h2>2. Requisitos funcionais</h2><ul><li><p>RF01 - Cadastro do aluno</p></li><li><p>RF02 - Escolha da turma</p></li><li><p>RF03 - Pagamento via PIX e cartão</p></li></ul><h2>3. Requisitos não funcionais</h2><ul><li><p>Tempo de resposta inferior a 2 segundos.</p></li></ul>`;
+  const v1 = `<h1>Especificação de Requisitos</h1><h2>1. Objetivo</h2><p>Permitir que clientes realizem o cadastro online.</p><h2>2. Requisitos funcionais</h2><ul><li><p>RF01 - Cadastro do cliente</p></li><li><p>RF02 - Escolha do plano</p></li></ul>`;
+  const v2 = `<h1>Especificação de Requisitos</h1><h2>1. Objetivo</h2><p>Permitir que clientes e seus representantes realizem o cadastro online, com pagamento integrado.</p><h2>2. Requisitos funcionais</h2><ul><li><p>RF01 - Cadastro do cliente</p></li><li><p>RF02 - Escolha do plano</p></li><li><p>RF03 - Pagamento via PIX e cartão</p></li></ul><h2>3. Requisitos não funcionais</h2><ul><li><p>Tempo de resposta inferior a 2 segundos.</p></li></ul>`;
   const text = (h: string) => h.replace(/<\/(p|h\d|li)>/g, "\n").replace(/<[^>]+>/g, "").trim();
 
   const doc = await db.document.create({
@@ -55,7 +60,7 @@ async function main() {
       title: "Especificação de requisitos",
       category: "REQUISITOS",
       status: "EM_REVISAO",
-      tags: "matricula,requisitos",
+      tags: "cadastro,requisitos",
       createdById: ana,
       versions: {
         create: [
@@ -85,7 +90,7 @@ async function main() {
       { userId: bruno, projectId: project.id, action: "VERSION_CREATED", entityType: "DOCUMENT", entityId: doc.id, details: JSON.stringify({ title: doc.title, version: "v1.1" }) },
     ],
   });
-  console.log("Seed concluído. Senha padrão de todos os usuários: fiep@2026");
+  console.log("Seed concluído. Senha padrão de todos os usuários: docvia@2026");
 }
 
 main()

@@ -15,7 +15,7 @@ export const getProjectContext = cache(async (projectId: string) => {
       favorites: { where: { userId: user.id }, select: { id: true } },
     },
   });
-  if (!project) notFound();
+  if (!project || project.organizationId !== user.organizationId) notFound();
   const access = await getProjectAccess(user, projectId);
   return { user, project, access };
 });
@@ -24,7 +24,7 @@ export const getProjectContext = cache(async (projectId: string) => {
 export const getDocumentContext = cache(async (documentId: string) => {
   const user = await requireUser();
   const document = await db.document.findFirst({
-    where: { id: documentId, deletedAt: null },
+    where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } },
     include: {
       project: { select: { id: true, name: true, code: true, status: true } },
       createdBy: { select: { name: true } },

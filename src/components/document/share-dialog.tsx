@@ -37,6 +37,7 @@ export function ShareDialog({
   latestVersion,
   links: initialLinks,
   canCreate,
+  planNotice,
   canManage,
   currentUserId,
   questionsAvailable,
@@ -48,6 +49,8 @@ export function ShareDialog({
   latestVersion: { id: string; label: string };
   links: ShareLinkItem[];
   canCreate: boolean;
+  /** Quando o plano não inclui links públicos: explica no lugar do formulário. */
+  planNotice?: string;
   canManage: boolean;
   currentUserId: string;
   /** A IA está configurada e o documento tem texto: o link pode responder perguntas. */
@@ -115,7 +118,7 @@ export function ShareDialog({
           {/* Link interno */}
           <section className="space-y-2">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Lock className="h-4 w-4 text-slate-500" /> Link para colegas com acesso ao FIEP Docs
+              <Lock className="h-4 w-4 text-slate-500" /> Link para colegas com acesso ao Docvia
             </h3>
             <div className="flex gap-2">
               <input readOnly value={internalUrl} onFocus={(e) => e.target.select()} className="h-9 min-w-0 flex-1 rounded-md bg-slate-50 px-3 font-mono text-xs text-slate-600 ring-1 ring-slate-200" />
@@ -132,11 +135,13 @@ export function ShareDialog({
               <Globe className="h-4 w-4 text-brand-600" /> Link público (sem login)
             </h3>
             <p className="text-xs text-slate-500">
-              Qualquer pessoa com o link pode <strong>ler</strong> o documento, inclusive quem é de fora do Sistema FIEP. Não mostra comentários, histórico nem
+              Qualquer pessoa com o link pode <strong>ler</strong> o documento, inclusive quem é de fora da Docvia. Não mostra comentários, histórico nem
               outros documentos. Você pode desativar o link quando quiser.
             </p>
 
-            {canCreate ? (
+            {planNotice ? (
+              <p className="rounded-lg bg-brand-50 px-3 py-2.5 text-sm text-brand-900 ring-1 ring-brand-100">{planNotice} Fale com o administrador para mudar de plano.</p>
+            ) : canCreate ? (
               <div className="space-y-3 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">

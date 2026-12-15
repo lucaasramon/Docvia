@@ -19,7 +19,7 @@ type Item = TemplateOption & { canDelete: boolean };
 const FILTERS = [
   { key: "all", label: "Todos" },
   { key: "SISTEMA", label: "Padrão" },
-  { key: "FIEP", label: "Da FIEP" },
+  { key: "ORG", label: "Da organização" },
   { key: "PROJETO", label: "Dos meus projetos" },
 ] as const;
 
@@ -94,7 +94,7 @@ export function TemplateGallery({ templates, projects }: { templates: Item[]; pr
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold text-slate-900">{t.label}</h3>
                   <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium", t.origin === "SISTEMA" ? "bg-slate-100 text-slate-500" : "bg-brand-50 text-brand-700")}>
-                    {t.origin === "SISTEMA" ? "Padrão" : t.origin === "FIEP" ? "Da FIEP" : t.projectName}
+                    {t.origin === "SISTEMA" ? "Padrão" : t.origin === "ORG" ? "Da organização" : t.projectName}
                   </span>
                 </div>
                 {t.description && <p className="mt-1 line-clamp-2 text-sm text-slate-500">{t.description}</p>}

@@ -500,7 +500,7 @@ function PassageLinkMenu({
               icon: Lock,
               tone: "slate",
               title: "Link interno",
-              text: "Para a equipe. Pede login no FIEP Docs.",
+              text: "Para a equipe. Pede login no Docvia.",
               onClick: () => create("internal", "internal"),
             })}
             {options.publicLinks.map((l) =>

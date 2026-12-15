@@ -15,7 +15,7 @@ import { Field, FormError, Input, Select, Textarea } from "./ui/form";
 /** Modelo como aparece na galeria (sem o HTML, para a página ficar leve). */
 export type TemplateCard = Omit<TemplateOption, "html">;
 
-const ORIGIN_LABEL: Record<TemplateCard["origin"], string> = { SISTEMA: "Padrão", FIEP: "Da FIEP", PROJETO: "Deste projeto" };
+const ORIGIN_LABEL: Record<TemplateCard["origin"], string> = { SISTEMA: "Padrão", ORG: "Da organização", PROJETO: "Deste projeto" };
 
 export function NewDocumentDialog({ projectId, templates }: { projectId: string; templates: TemplateCard[] }) {
   const [open, setOpen] = useState(false);

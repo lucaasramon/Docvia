@@ -21,9 +21,9 @@ export async function notify(userIds: Iterable<string | null | undefined>, actor
 }
 
 /** Pessoas mencionadas com @Nome Completo no texto (só usuários ativos). */
-export async function findMentionedUserIds(text: string) {
+export async function findMentionedUserIds(text: string, organizationId: string) {
   if (!text.includes("@")) return [];
-  const users = await db.user.findMany({ where: { active: true }, select: { id: true, name: true } });
+  const users = await db.user.findMany({ where: { active: true, organizationId }, select: { id: true, name: true } });
   const lower = text.toLowerCase();
   return users.filter((u) => lower.includes(`@${u.name.toLowerCase()}`)).map((u) => u.id);
 }
@@ -49,12 +49,13 @@ export async function notifyComment(params: {
       code: true,
       title: true,
       createdById: true,
+      project: { select: { organizationId: true } },
       versions: { orderBy: [{ major: "desc" }, { minor: "desc" }], take: 1, select: { createdById: true } },
     },
   });
   if (!doc) return;
   const link = `/documents/${doc.id}`;
-  const mentioned = await findMentionedUserIds(params.body);
+  const mentioned = await findMentionedUserIds(params.body, doc.project.organizationId);
   const excerpt = params.quote ? `Sobre “${params.quote.slice(0, 80)}”: ${params.body}` : params.body;
 
   if (mentioned.length) {

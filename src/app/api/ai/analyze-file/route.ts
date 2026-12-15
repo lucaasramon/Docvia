@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   if (!(file instanceof File) || !documentId) return NextResponse.json({ error: "Envie um arquivo." }, { status: 400 });
   if (file.size > MAX_ANALYSIS_FILE_BYTES) return NextResponse.json({ error: "Arquivo grande demais (máximo de 20 MB)." }, { status: 413 });
 
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null }, include: { project: true } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } }, include: { project: true } });
   if (!doc) return NextResponse.json({ error: "Documento não encontrado." }, { status: 404 });
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canEdit) return NextResponse.json({ error: "Você não pode editar este documento." }, { status: 403 });
@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   const cortado = fileText.length > MAX_ANALYSIS_TEXT_CHARS;
 
   try {
-    assertAiAvailable(user.id);
+    await assertAiAvailable(user);
     const category = DOCUMENT_CATEGORIES[doc.category as DocumentCategory] ?? doc.category;
     const result = await generateStructured({
       system: `${WRITING_RULES}

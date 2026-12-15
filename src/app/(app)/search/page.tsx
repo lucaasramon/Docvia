@@ -24,7 +24,7 @@ function snippet(text: string | null | undefined, q: string) {
 }
 
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
-  await requireUser();
+  const user = await requireUser();
   const sp = (await searchParams) as { q?: string; status?: string; category?: string };
   const q = (sp.q ?? "").trim();
   const hasFilters = !!(q || sp.status || sp.category);
@@ -32,11 +32,12 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const [projects, documents] = hasFilters
     ? await Promise.all([
         q
-          ? db.project.findMany({ where: { OR: [{ name: { contains: q } }, { code: { contains: q } }, { description: { contains: q } }] }, take: 6 })
+          ? db.project.findMany({ where: { organizationId: user.organizationId, OR: [{ name: { contains: q } }, { code: { contains: q } }, { description: { contains: q } }] }, take: 6 })
           : Promise.resolve([]),
         db.document.findMany({
           where: {
             deletedAt: null,
+            project: { organizationId: user.organizationId },
             ...(sp.status ? { status: sp.status } : {}),
             ...(sp.category ? { category: sp.category } : {}),
             ...(q

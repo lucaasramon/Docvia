@@ -19,7 +19,7 @@ import type { ActionResult } from "./types";
  */
 export async function startBpmnGeneration(documentId: string): Promise<ActionResult<{ diagramId: string }>> {
   const user = await requireUser();
-  const doc = await db.document.findFirst({ where: { id: String(documentId), deletedAt: null } });
+  const doc = await db.document.findFirst({ where: { id: String(documentId), deletedAt: null, project: { organizationId: user.organizationId } } });
   if (!doc) return { ok: false, error: "Documento não encontrado." };
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canEdit) return { ok: false, error: "Só editores e responsáveis do projeto geram o desenho BPMN." };
@@ -30,7 +30,7 @@ export async function startBpmnGeneration(documentId: string): Promise<ActionRes
   const version = await getLatestVersion(doc.id);
   if (!version) return { ok: false, error: "O documento não tem versão publicada." };
   try {
-    assertAiAvailable(user.id);
+    await assertAiAvailable(user);
   } catch (e) {
     return { ok: false, error: e instanceof AiError ? e.message : "A IA não está disponível agora." };
   }

@@ -24,7 +24,7 @@ export default async function DashboardPage() {
     db.document.count({ where: { projectId: { in: myProjectIds }, deletedAt: null } }),
     db.documentVersion.count({ where: { createdById: user.id } }),
     db.document.findMany({
-      where: { status: "EM_REVISAO", deletedAt: null, ...(ownerProjectIds ? { projectId: { in: ownerProjectIds } } : {}) },
+      where: { status: "EM_REVISAO", deletedAt: null, project: { organizationId: user.organizationId }, ...(ownerProjectIds ? { projectId: { in: ownerProjectIds } } : {}) },
       include: { project: { select: { name: true } } },
       orderBy: { updatedAt: "desc" },
       take: 6,

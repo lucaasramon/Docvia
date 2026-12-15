@@ -13,7 +13,7 @@ export default async function MembersPage({ params }: PageProps<"/projects/[proj
       orderBy: [{ role: "asc" }, { createdAt: "asc" }],
     }),
     access.canManage
-      ? db.user.findMany({ where: { active: true }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } })
+      ? db.user.findMany({ where: { active: true, organizationId: user.organizationId }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" } })
       : Promise.resolve([]),
   ]);
   const memberIds = new Set(members.map((m) => m.userId));

@@ -25,9 +25,10 @@ type ProposalContent =
 
 /** Quem aprova: responsáveis do projeto; sem nenhum, os administradores do sistema. */
 export async function approverIds(projectId: string) {
+  const project = await db.project.findUnique({ where: { id: projectId }, select: { organizationId: true } });
   const owners = await db.projectMember.findMany({ where: { projectId, role: "OWNER", user: { active: true } }, select: { userId: true } });
   if (owners.length) return owners.map((o) => o.userId);
-  const admins = await db.user.findMany({ where: { role: "ADMIN", active: true }, select: { id: true } });
+  const admins = await db.user.findMany({ where: { role: "ADMIN", active: true, organizationId: project?.organizationId }, select: { id: true } });
   return admins.map((a) => a.id);
 }
 
@@ -90,7 +91,7 @@ export async function submitChangeRequest(params: {
 export async function pendingChangesForApprover(user: CurrentUser, take = 6) {
   const where =
     user.role === "ADMIN"
-      ? { status: "PENDENTE", document: { deletedAt: null } }
+      ? { status: "PENDENTE", document: { deletedAt: null, project: { organizationId: user.organizationId } } }
       : {
           status: "PENDENTE",
           document: { deletedAt: null, project: { members: { some: { userId: user.id, role: "OWNER" } } } },

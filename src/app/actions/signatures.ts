@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { featureBlock, limitBlock } from "@/lib/plan";
 import { audit } from "@/lib/audit";
 import { getProjectAccess } from "@/lib/permissions";
 import { getLatestVersion } from "@/lib/documents";
@@ -42,17 +43,19 @@ export async function createSignatureRequest(input: z.infer<typeof createSchema>
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { documentId, message, stages } = parsed.data;
 
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } } });
   if (!doc) return { ok: false, error: "Documento não encontrado." };
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canEdit) return { ok: false, error: "Só editores e responsáveis do projeto enviam documentos para assinatura." };
+  const blocked = (await featureBlock(user.organizationId, "signatures")) ?? (await limitBlock(user.organizationId, "signatures"));
+  if (blocked) return { ok: false, error: blocked };
   if (doc.status === "OBSOLETO") return { ok: false, error: "Documento obsoleto não pode ser enviado para assinatura." };
   const version = await getLatestVersion(documentId);
   if (!version) return { ok: false, error: "O documento não tem versão publicada." };
 
   // Pessoas do sistema: nome e e-mail vêm do cadastro.
   const userIds = stages.flatMap((s) => s.people.flatMap((p) => ("userId" in p ? [p.userId] : [])));
-  const users = await db.user.findMany({ where: { id: { in: userIds }, active: true }, select: { id: true, name: true, email: true } });
+  const users = await db.user.findMany({ where: { id: { in: userIds }, active: true, organizationId: user.organizationId }, select: { id: true, name: true, email: true } });
   const byId = new Map(users.map((u) => [u.id, u]));
   if (byId.size !== new Set(userIds).size) return { ok: false, error: "Alguma pessoa escolhida não está mais ativa no sistema." };
 
@@ -121,7 +124,7 @@ export async function resendSignatureEmail(signerId: string): Promise<ActionResu
   try {
     const signer = await db.signatureSigner.findUnique({
       where: { id: signerId },
-      include: { request: { include: { document: true, version: true, createdBy: { select: { name: true } } } } },
+      include: { request: { include: { document: { include: { project: { select: { organizationId: true } } } }, version: true, createdBy: { select: { name: true } } } } },
     });
     if (!signer) return { ok: false, error: "Pessoa não encontrada." };
     await loadForManagement(signer.requestId);
@@ -133,6 +136,7 @@ export async function resendSignatureEmail(signerId: string): Promise<ActionResu
       senderName: r.createdBy.name,
       message: r.message,
       reminder: true,
+      organizationId: r.document.project.organizationId,
     });
     await db.signatureSigner.update({ where: { id: signerId }, data: { sentAt: new Date() } });
     return {

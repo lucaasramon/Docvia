@@ -95,3 +95,5 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .bpmn-progress-art .flow, .bpmn-progress-bar, .bpmn-edge-active { animation: none; }
 }
+
+html { scroll-behavior: smooth; }

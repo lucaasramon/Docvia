@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { featureBlock } from "@/lib/plan";
 import { audit } from "@/lib/audit";
 import { getProjectAccess } from "@/lib/permissions";
 import { getActiveShareLinks, newShareToken, SHARE_EXPIRY_OPTIONS, type ShareLinkItem } from "@/lib/share";
@@ -37,8 +38,10 @@ export async function createShareLink(input: {
   const { documentId, expiresInDays, pinVersionId, allowDownload, allowQuestions = true } = parsed.data;
   if (!SHARE_EXPIRY_OPTIONS.includes(expiresInDays)) return { ok: false, error: "Prazo inválido." };
 
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } } });
   if (!doc) return { ok: false, error: "Documento não encontrado." };
+  const blockedByPlan = await featureBlock(user.organizationId, "publicLinks");
+  if (blockedByPlan) return { ok: false, error: blockedByPlan };
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canEdit && !access.canManage) {
     return { ok: false, error: "Só editores e responsáveis do projeto podem criar links públicos." };

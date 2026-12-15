@@ -1,4 +1,4 @@
-// Modelos iniciais por categoria: ajudam a padronizar a documentação da FIEP.
+// Modelos iniciais por categoria: ajudam a padronizar a documentação.
 export const DOCUMENT_TEMPLATES: Record<string, { label: string; html: string }> = {
   BLANK: { label: "Documento em branco", html: "<p></p>" },
   REQUISITOS: {

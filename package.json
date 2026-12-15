@@ -1,5 +1,5 @@
 {
-  "name": "fiep-docs",
+  "name": "docvia",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -12,7 +12,8 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:reset": "prisma migrate reset --force",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "org": "tsx scripts/org.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

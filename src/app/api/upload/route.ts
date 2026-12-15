@@ -9,6 +9,7 @@ import { bumpVersion, getLatestVersion, normalizeTags, withUniqueCode } from "@/
 import { DOCUMENT_CATEGORIES, MAX_UPLOAD_BYTES } from "@/lib/constants";
 import { versionLabel } from "@/lib/utils";
 import { submitChangeRequest } from "@/lib/change-requests";
+import { hasFeature, limitBlock } from "@/lib/plan";
 
 const ALLOWED_EXT = /\.(pdf|docx?|xlsx?|pptx?|odt|ods|odp|txt|md|csv|png|jpe?g|svg|zip|drawio|vsdx)$/i;
 
@@ -53,6 +54,8 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
     const access = await getProjectAccess(user, parsed.data.projectId);
     if (!access.canEdit) return NextResponse.json({ error: "Sem permissão." }, { status: 403 });
+    const storageBlocked = await limitBlock(user.organizationId, "storage", file.size);
+    if (storageBlocked) return NextResponse.json({ error: storageBlocked }, { status: 403 });
 
     const doc = await withUniqueCode(parsed.data.projectId, (code) => db.document.create({
       data: {
@@ -83,7 +86,7 @@ export async function POST(request: NextRequest) {
 
   const parsed = newVersionSchema.safeParse(fields);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
-  const doc = await db.document.findFirst({ where: { id: parsed.data.documentId, deletedAt: null } });
+  const doc = await db.document.findFirst({ where: { id: parsed.data.documentId, deletedAt: null, project: { organizationId: user.organizationId } } });
   if (!doc) return NextResponse.json({ error: "Documento não encontrado." }, { status: 404 });
   if (doc.kind !== "ARQUIVO") return NextResponse.json({ error: "Documento não é do tipo arquivo." }, { status: 400 });
   const access = await getProjectAccess(user, doc.projectId);
@@ -93,9 +96,11 @@ export async function POST(request: NextRequest) {
   if (latest?.checksum === checksumOf(buffer)) {
     return NextResponse.json({ error: "Este arquivo é idêntico à versão atual." }, { status: 400 });
   }
+  const storageBlocked = await limitBlock(user.organizationId, "storage", file.size);
+  if (storageBlocked) return NextResponse.json({ error: storageBlocked }, { status: 403 });
   const stored = await saveFile(doc.id, buffer, file.name);
 
-  if (!access.canManage && latest) {
+  if (!access.canManage && latest && (await hasFeature(user.organizationId, "approval"))) {
     // Editor: o arquivo novo fica aguardando a aprovação do responsável.
     const request = await submitChangeRequest({
       user,

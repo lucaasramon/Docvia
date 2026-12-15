@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <Logo dark />
         <div>
           <h1 className="text-3xl font-semibold leading-tight">
-            A documentação dos projetos do Sistema FIEP, em um só lugar.
+            A documentação dos projetos da Docvia, em um só lugar.
           </h1>
           <ul className="mt-6 space-y-2 text-brand-100">
             <li>• Versionamento automático de cada alteração</li>
@@ -20,7 +20,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             <li>• Fluxo de revisão e aprovação com trilha de auditoria</li>
           </ul>
         </div>
-        <p className="text-xs text-brand-200">Uso interno · Sistema FIEP</p>
+        <p className="text-xs text-brand-200">Uso interno · Docvia</p>
       </section>
       <section className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">

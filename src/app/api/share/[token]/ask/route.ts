@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { hasFeature } from "@/lib/plan";
 import { isAiConfigured, streamText, WRITING_RULES } from "@/lib/ai";
 import { AI_STREAM_ERROR_MARK } from "@/lib/ai-actions";
 import { checkRateLimit, registerHit } from "@/lib/rate-limit";
@@ -24,7 +25,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/share/[toke
   const { token } = await ctx.params;
   const share = await resolveShareLink(token);
   if (!share.ok) return NextResponse.json({ error: "Este link não está mais disponível." }, { status: 404 });
-  if (!share.link.allowQuestions || !share.version.contentHtml || !isAiConfigured()) {
+  if (!share.link.allowQuestions || !share.version.contentHtml || !isAiConfigured() || !(await hasFeature(share.document.organizationId, "ai"))) {
     return NextResponse.json({ error: "Perguntas não estão disponíveis para este documento." }, { status: 403 });
   }
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
@@ -49,7 +50,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/share/[toke
 
   const stream = streamText({
     system: `${WRITING_RULES}
-Você atende uma pessoa que recebeu este documento por um link público (ela pode ser de fora do Sistema FIEP).
+Você atende uma pessoa que recebeu este documento por um link público (ela pode ser de fora da Docvia).
 Responda SOMENTE com base no documento abaixo. Regras:
 - Texto simples, em parágrafos curtos ou listas com "- " (sem HTML e sem títulos em Markdown).
 - Quando possível, diga em qual seção do documento está a informação.

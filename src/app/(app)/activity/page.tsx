@@ -14,7 +14,9 @@ export default async function ActivityPage() {
       ? undefined
       : (await db.projectMember.findMany({ where: { userId: user.id }, select: { projectId: true } })).map((m) => m.projectId);
   const items = await db.auditLog.findMany({
-    where: projectIds ? { projectId: { in: projectIds } } : {},
+    where: projectIds
+      ? { projectId: { in: projectIds }, project: { organizationId: user.organizationId } }
+      : { OR: [{ project: { organizationId: user.organizationId } }, { projectId: null, user: { organizationId: user.organizationId } }] },
     include: { user: { select: { name: true } }, project: { select: { id: true, name: true } } },
     orderBy: { createdAt: "desc" },
     take: 150,

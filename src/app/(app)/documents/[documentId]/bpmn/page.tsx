@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { AlertTriangle, CircleAlert, GitBranch, Info, Layers, Lightbulb, Users, Workflow } from "lucide-react";
 import { db } from "@/lib/db";
 import { getDocumentContext } from "@/lib/queries";
-import { isAiConfigured } from "@/lib/ai";
+import { getPlanFlags } from "@/lib/plan";
 import { BPMN_ACTIVE, findStaleBpmnJobs, runBpmnJob } from "@/lib/bpmn-job";
 import type { BpmnDiagram } from "@/lib/bpmn-model";
 import { formatDateTime, versionLabel } from "@/lib/utils";
@@ -45,7 +45,8 @@ export default async function DocumentBpmnPage({ params, searchParams }: PagePro
     diagram = null;
   }
   const showFailure = !active && lastFailure && (!done[0] || lastFailure.createdAt > done[0].createdAt);
-  const aiReady = isAiConfigured();
+  const flags = await getPlanFlags(user.organizationId);
+  const aiReady = flags.aiConfigured;
   const canGenerate = access.canEdit && aiReady;
   const outdated = current && current.versionId !== latest.id;
 
@@ -109,7 +110,7 @@ export default async function DocumentBpmnPage({ params, searchParams }: PagePro
 
         {!aiReady && access.canEdit && (
           <div className="flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />A IA não está configurada neste servidor (GEMINI_API_KEY), então não dá para gerar o desenho.
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{flags.ai ? "A IA não está configurada neste servidor (GEMINI_API_KEY), então não dá para gerar o desenho." : `A geração de desenhos com IA não faz parte do plano ${flags.label}.`}
           </div>
         )}
 

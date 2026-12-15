@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { limitBlock } from "@/lib/plan";
 import { hashPassword, requireAdmin, requireUser, verifyPassword } from "@/lib/auth";
 import type { ActionResult } from "./types";
 
@@ -15,13 +16,16 @@ const createUserSchema = z.object({
 });
 
 export async function createUser(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const parsed = createUserSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const exists = await db.user.findUnique({ where: { email: parsed.data.email } });
   if (exists) return { ok: false, error: "Já existe um usuário com este e-mail." };
+  const blocked = await limitBlock(admin.organizationId, "users");
+  if (blocked) return { ok: false, error: blocked };
   await db.user.create({
     data: {
+      organizationId: admin.organizationId,
       name: parsed.data.name,
       email: parsed.data.email,
       department: parsed.data.department || null,
@@ -36,7 +40,12 @@ export async function createUser(_prev: ActionResult | null, formData: FormData)
 export async function toggleUserActive(userId: string): Promise<ActionResult> {
   const admin = await requireAdmin();
   if (admin.id === userId) return { ok: false, error: "Você não pode desativar a si mesmo." };
-  const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
+  const user = await db.user.findFirst({ where: { id: userId, organizationId: admin.organizationId } });
+  if (!user) return { ok: false, error: "Usuário não encontrado." };
+  if (!user.active) {
+    const blocked = await limitBlock(admin.organizationId, "users");
+    if (blocked) return { ok: false, error: blocked };
+  }
   await db.user.update({ where: { id: userId }, data: { active: !user.active } });
   revalidatePath("/admin/users");
   return { ok: true, message: user.active ? "Usuário desativado." : "Usuário reativado." };
@@ -47,6 +56,8 @@ export async function setUserRole(userId: string, role: string): Promise<ActionR
   if (admin.id === userId) return { ok: false, error: "Você não pode alterar o próprio perfil." };
   const parsed = z.enum(["ADMIN", "MEMBER"]).safeParse(role);
   if (!parsed.success) return { ok: false, error: "Perfil inválido." };
+  const target = await db.user.findFirst({ where: { id: userId, organizationId: admin.organizationId }, select: { id: true } });
+  if (!target) return { ok: false, error: "Usuário não encontrado." };
   await db.user.update({ where: { id: userId }, data: { role: parsed.data } });
   revalidatePath("/admin/users");
   return { ok: true, message: "Perfil atualizado." };

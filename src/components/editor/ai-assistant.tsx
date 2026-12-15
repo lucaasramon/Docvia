@@ -229,7 +229,7 @@ const WRITE_EXAMPLES = [
 ];
 
 const DRAFT_EXAMPLES = [
-  "Documento de requisitos do portal de matrículas: aluno se inscreve online, paga por boleto ou PIX e recebe confirmação por e-mail",
+  "Documento de requisitos do portal de cadastro: cliente se inscreve online, paga por boleto ou PIX e recebe confirmação por e-mail",
   "Ata da reunião de kickoff de 05/12 com a equipe de TI e o financeiro; definimos prazo de 60 dias e responsáveis",
   "Manual do usuário da tela de emissão de certificados",
 ];

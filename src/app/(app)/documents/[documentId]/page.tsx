@@ -24,16 +24,18 @@ import { MarkAsRead } from "@/components/document/mark-as-read";
 import { ChangesSinceRead } from "@/components/document/changes-since-read";
 import { CommentHighlightStyles } from "@/components/document/comment-highlight-styles";
 import { AskAiButton } from "@/components/ask-ai";
-import { isAiConfigured } from "@/lib/ai";
+import { getPlanFlags } from "@/lib/plan";
 import { buildOutline } from "@/lib/outline";
 import { getPassage } from "@/lib/passages";
 import { PassageFocus } from "@/components/document/passage-focus";
 import { DocumentTabs } from "@/components/document/document-tabs";
 import { PermanentLinks } from "@/components/document/permanent-links";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function generateMetadata({ params }: PageProps<"/documents/[documentId]">): Promise<Metadata> {
   const { documentId } = await params;
-  const d = await db.document.findUnique({ where: { id: documentId }, select: { title: true } });
+  const viewer = await getCurrentUser();
+  const d = viewer ? await db.document.findFirst({ where: { id: documentId, project: { organizationId: viewer.organizationId } }, select: { title: true } }) : null;
   return { title: d?.title ?? "Documento" };
 }
 
@@ -41,6 +43,8 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   const { documentId } = await params;
   const { upload, perguntas, trecho, cita } = await searchParams;
   const { document: doc, access, user } = await getDocumentContext(documentId);
+  const flags = await getPlanFlags(user.organizationId);
+  const aiOn = flags.aiConfigured;
   const latestMeta = doc.versions[0];
   const [latest, comments, shareLinks, lastRead, pendingChanges, passage] = await Promise.all([
     db.documentVersion.findUniqueOrThrow({ where: { id: latestMeta.id } }),
@@ -89,7 +93,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
         description={doc.description}
         actions={
           <div className="no-print flex flex-wrap items-center gap-2">
-            {isAiConfigured() && doc.kind === "EDITOR" && (
+            {aiOn && doc.kind === "EDITOR" && (
               <AskAiButton
                 label="Perguntar à IA"
                 title={`Pergunte sobre ${doc.code} — ${doc.title}`}
@@ -117,10 +121,11 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
               documentTitle={`${doc.code} — ${doc.title}`}
               latestVersion={{ id: latest.id, label: versionLabel(latest) }}
               links={shareLinks}
-              canCreate={access.canEdit || access.canManage}
+              canCreate={(access.canEdit || access.canManage) && flags.publicLinks}
+              planNotice={flags.publicLinks ? undefined : `Links públicos não fazem parte do plano ${flags.label}.`}
               canManage={access.canManage}
               currentUserId={user.id}
-              questionsAvailable={isAiConfigured() && doc.kind === "EDITOR"}
+              questionsAvailable={aiOn && doc.kind === "EDITOR"}
               initialOpen={typeof perguntas === "string"}
               focusLinkId={typeof perguntas === "string" ? perguntas : undefined}
             />
@@ -182,7 +187,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
               newVersions={newVersions.map((v) => ({ id: v.id, label: versionLabel(v), changeSummary: v.changeSummary, author: v.createdBy.name, createdAt: v.createdAt.toISOString() }))}
               latestId={latest.id}
               canHighlight={readHtml !== null}
-              aiEnabled={isAiConfigured()}
+              aiEnabled={aiOn}
             />
           )}
           {outlined ? (
@@ -237,7 +242,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
             <CardHeader title="Detalhes" />
             <dl className="space-y-3 px-5 py-4 text-sm">
               <Row label="Status">
-                <StatusControl documentId={doc.id} status={doc.status} canEdit={editable} canManage={access.canManage} />
+                <StatusControl documentId={doc.id} status={doc.status} canEdit={editable && flags.approval} canManage={access.canManage} />
               </Row>
               <Row label="Código"><span className="font-mono">{doc.code}</span></Row>
               <Row label="Categoria">{DOCUMENT_CATEGORIES[doc.category as DocumentCategory] ?? doc.category}</Row>

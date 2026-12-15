@@ -11,6 +11,8 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { buttonClass } from "@/components/ui/button";
 import { DocumentTabs } from "@/components/document/document-tabs";
+import { getPlanFlags } from "@/lib/plan";
+import { PlanNotice } from "@/components/plan-notice";
 import { SignatureRequestDialog } from "@/components/signature/signature-request-dialog";
 import { CancelRequestButton, SignerActions } from "@/components/signature/signer-actions";
 
@@ -30,9 +32,10 @@ export default async function DocumentSignaturesPage({ params }: PageProps<"/doc
         signers: { orderBy: [{ stage: "asc" }, { name: "asc" }] },
       },
     }),
-    access.canEdit ? db.user.findMany({ where: { active: true }, select: { id: true, name: true, email: true, department: true }, orderBy: { name: "asc" } }) : [],
+    access.canEdit ? db.user.findMany({ where: { active: true, organizationId: user.organizationId }, select: { id: true, name: true, email: true, department: true }, orderBy: { name: "asc" } }) : [],
   ]);
-  const canSend = access.canEdit && doc.project.status === "ATIVO" && doc.status !== "OBSOLETO";
+  const flags = await getPlanFlags(user.organizationId);
+  const canSend = flags.signatures && access.canEdit && doc.project.status === "ATIVO" && doc.status !== "OBSOLETO";
 
   return (
     <>
@@ -53,6 +56,12 @@ export default async function DocumentSignaturesPage({ params }: PageProps<"/doc
         actions={canSend && <SignatureRequestDialog documentId={doc.id} versionLabel={versionLabel(latest)} users={users} currentUserId={user.id} />}
       />
       <DocumentTabs documentId={doc.id} active="signatures" />
+
+      {!flags.signatures && (
+        <div className="mb-4">
+          <PlanNotice canSeePlan={user.role === "ADMIN"}>A assinatura por e-mail não faz parte do plano {flags.label}.</PlanNotice>
+        </div>
+      )}
 
       {!isMailConfigured() && access.canEdit && (
         <div className="mb-4 flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">

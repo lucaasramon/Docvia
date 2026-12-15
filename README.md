@@ -1,6 +1,6 @@
-# FIEP Docs
+# Docvia
 
-Central interna de documentação de projetos do Sistema FIEP: cada projeto reúne seus documentos, e cada alteração gera uma **nova versão**. As versões anteriores continuam disponíveis para consulta, comparação e restauração.
+Central interna de documentação de projetos da Docvia: cada projeto reúne seus documentos, e cada alteração gera uma **nova versão**. As versões anteriores continuam disponíveis para consulta, comparação e restauração.
 
 ## Como rodar
 
@@ -11,16 +11,47 @@ npm run db:seed      # usuários e projeto de exemplo
 npm run dev          # http://localhost:3000
 ```
 
-Usuários de exemplo (senha `fiep@2026`):
+Usuários de exemplo (senha `docvia@2026`):
 
 | E-mail | Perfil |
 | --- | --- |
-| admin@fiep.org.br | Administrador (acesso total + gestão de usuários) |
-| ana.souza@fiep.org.br | Responsável pelo projeto de exemplo |
-| bruno.lima@fiep.org.br | Editor |
-| carla.mendes@fiep.org.br | Leitor |
+| admin@docvia.com | Administrador (acesso total + gestão de usuários) |
+| ana.souza@docvia.com | Responsável pelo projeto de exemplo |
+| bruno.lima@docvia.com | Editor |
+| carla.mendes@docvia.com | Leitor |
 
-`npm run db:reset` apaga o banco local e roda o seed de novo.
+`npm run db:reset` apaga o banco local e roda o seed de novo. O seed cria a organização "Empresa Demonstração" no plano Profissional.
+
+## Organizações e planos
+
+Cada cliente é uma **organização**: usuários, projetos, modelos e e-mails pertencem a uma, e uma organização nunca enxerga os dados de outra. Cada organização tem um plano (limites e recursos em `src/lib/plans.ts`):
+
+| | Essencial | Profissional | Empresarial |
+| --- | --- | --- | --- |
+| Usuários ativos | 5 | 20 | sem limite |
+| Projetos ativos | 10 | sem limite | sem limite |
+| Armazenamento | 5 GB | 50 GB | sem limite |
+| Pedidos de assinatura/mês | não inclui | 50 | sem limite |
+| Aprovação, links públicos, assinatura e IA | não inclui | inclui | inclui |
+
+Os limites são aplicados no servidor (criar usuário, projeto, enviar arquivo, pedir assinatura) e os recursos bloqueados também ficam indisponíveis nas telas. O administrador vê o consumo em **Meu plano** (`/admin/plan`). Dados que já existiam antes dessa mudança foram para a "Organização padrão", no plano Empresarial.
+
+### Assinatura paga pelo sistema (Mercado Pago)
+
+O cliente escolhe o plano na landing page, vai para `/contratar`, cria a conta da empresa e paga no Mercado Pago (cobrança recorrente mensal ou anual). Enquanto não houver assinatura ativa, a organização fica bloqueada (tela `/assinatura-pendente`). A organização paga pelo sistema tem `billingMode = ASSINATURA`; as demais (`MANUAL`) nunca são bloqueadas.
+
+- `.env`: `MERCADOPAGO_ACCESS_TOKEN` (use o da conta de **teste** enquanto testa), `MERCADOPAGO_WEBHOOK_SECRET` (opcional em desenvolvimento) e `APP_URL` com um endereço **https** público (o Mercado Pago recusa `localhost` na volta do pagamento; para testar localmente use um túnel como o ngrok).
+- Webhook: em "Suas integrações > Webhooks", cadastre `https://SEU-DOMINIO/api/webhooks/mercadopago` com os eventos `subscription_preapproval` e `subscription_authorized_payment`. Mesmo sem webhook, a página de retorno confere o pagamento direto na API.
+- Testes: o comprador precisa ser um **usuário de teste** do Mercado Pago (use o e-mail dele no cadastro) e pagar com um cartão de teste.
+- O administrador cancela ou troca de plano em **Meu plano**.
+
+Criar clientes manualmente e trocar o plano é feito por linha de comando:
+
+```bash
+npm run org -- create "Empresa X" PROFISSIONAL admin@empresax.com "Nome do Admin" senhaInicial123
+npm run org -- plan <organizationId> EMPRESARIAL
+npm run org -- list
+```
 
 ## Funcionalidades
 

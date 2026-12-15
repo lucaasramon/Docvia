@@ -163,7 +163,7 @@ function SaveTemplateDialog({ open, onClose, doc, canManage }: { open: boolean; 
           {(
             [
               { key: "project", title: "Este projeto", text: "Aparece só para quem cria documentos neste projeto." },
-              { key: "global", title: "Toda a FIEP", text: canManage ? "Aparece em todos os projetos." : "Só o responsável pelo projeto pode criar modelos para todos." },
+              { key: "global", title: "Toda a organização", text: canManage ? "Aparece em todos os projetos." : "Só o responsável pelo projeto pode criar modelos para todos." },
             ] as const
           ).map((o) => (
             <label key={o.key} className={`flex cursor-pointer items-start gap-2.5 rounded-lg p-2.5 ring-1 ${scope === o.key ? "bg-brand-50 ring-brand-300" : "ring-slate-200"} ${o.key === "global" && !canManage ? "cursor-not-allowed opacity-60" : ""}`}>

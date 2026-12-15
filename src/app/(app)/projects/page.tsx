@@ -21,6 +21,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
 
   const projects = await db.project.findMany({
     where: {
+      organizationId: user.organizationId,
       status: filter === "archived" ? "ARQUIVADO" : "ATIVO",
       ...(filter === "mine" ? { members: { some: { userId: user.id } } } : {}),
       ...(q ? { OR: [{ name: { contains: q } }, { code: { contains: q } }, { description: { contains: q } }] } : {}),

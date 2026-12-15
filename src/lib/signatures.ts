@@ -50,7 +50,7 @@ export async function activateStage(requestId: string, stage: number, actorId: s
   const request = await db.signatureRequest.findUniqueOrThrow({
     where: { id: requestId },
     include: {
-      document: { select: { id: true, code: true, title: true } },
+      document: { select: { id: true, code: true, title: true, project: { select: { organizationId: true } } } },
       version: { select: { major: true, minor: true } },
       createdBy: { select: { name: true } },
       signers: { where: { stage, status: "AGUARDANDO" } },
@@ -62,7 +62,7 @@ export async function activateStage(requestId: string, stage: number, actorId: s
 
   const docName = `${request.document.code} — ${request.document.title} (${versionLabel(request.version)})`;
   for (const s of request.signers) {
-    await sendSignerEmail({ signer: s, docName, senderName: request.createdBy.name, message: request.message });
+    await sendSignerEmail({ signer: s, docName, senderName: request.createdBy.name, message: request.message, organizationId: request.document.project.organizationId });
     if (s.userId) {
       await notify([s.userId], actorId, {
         type: "SIGNATURE",
@@ -80,11 +80,13 @@ export async function sendSignerEmail(params: {
   senderName: string;
   message: string | null;
   reminder?: boolean;
+  organizationId?: string;
 }) {
   const { signer } = params;
   const approving = signer.role === "APROVADOR";
   const url = await signingUrl(signer.token);
   return sendMail({
+    organizationId: params.organizationId,
     to: signer.email,
     subject: `${params.reminder ? "Lembrete: " : ""}${approving ? "Aprovação" : "Assinatura"} pendente — ${params.docName}`,
     html: emailLayout({
@@ -93,7 +95,7 @@ export async function sendSignerEmail(params: {
         `Olá, ${signer.name}.`,
         `${params.senderName} enviou o documento “${params.docName}” para você ${approving ? "aprovar" : "assinar"}.`,
         ...(params.message ? [`Mensagem: “${params.message}”`] : []),
-        "Clique no botão para ler o documento e concluir. Não é preciso ter conta no FIEP Docs.",
+        "Clique no botão para ler o documento e concluir. Não é preciso ter conta no Docvia.",
       ],
       button: { label: approving ? "Ler e aprovar" : "Ler e assinar", url },
       footer: "Este link é pessoal. Não encaminhe este e-mail. Se não reconhece este pedido, ignore a mensagem.",
@@ -111,7 +113,7 @@ export async function advanceRequest(requestId: string, actorId: string | null) 
     where: { id: requestId },
     include: {
       signers: true,
-      document: { select: { id: true, code: true, title: true } },
+      document: { select: { id: true, code: true, title: true, project: { select: { organizationId: true } } } },
       version: { select: { major: true, minor: true } },
       createdBy: { select: { id: true, name: true, email: true } },
     },
@@ -137,6 +139,7 @@ export async function advanceRequest(requestId: string, actorId: string | null) 
   // Cada participante recebe o comprovante (link pessoal para o PDF com a página de assinaturas).
   for (const s of request.signers) {
     await sendMail({
+      organizationId: request.document.project.organizationId,
       to: s.email,
       subject: `Concluído: ${docName}`,
       html: emailLayout({
@@ -147,6 +150,7 @@ export async function advanceRequest(requestId: string, actorId: string | null) 
     });
   }
   await sendMail({
+    organizationId: request.document.project.organizationId,
     to: request.createdBy.email,
     subject: `Concluído: ${docName}`,
     html: emailLayout({
@@ -161,7 +165,7 @@ export async function advanceRequest(requestId: string, actorId: string | null) 
 export async function notifyDeclined(requestId: string, signer: { name: string; declineReason: string | null }, actorId: string | null) {
   const request = await db.signatureRequest.findUniqueOrThrow({
     where: { id: requestId },
-    include: { document: { select: { id: true, code: true, title: true } }, createdBy: { select: { id: true, email: true } } },
+    include: { document: { select: { id: true, code: true, title: true, project: { select: { organizationId: true } } } }, createdBy: { select: { id: true, email: true } } },
   });
   const link = `/documents/${request.document.id}/signatures`;
   await notify([request.createdBy.id], actorId, {
@@ -171,6 +175,7 @@ export async function notifyDeclined(requestId: string, signer: { name: string; 
     link,
   });
   await sendMail({
+    organizationId: request.document.project.organizationId,
     to: request.createdBy.email,
     subject: `Recusado: ${request.document.code} — ${request.document.title}`,
     html: emailLayout({

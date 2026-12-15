@@ -2,7 +2,7 @@
 // Este módulo não usa APIs de Node e pode ser importado pelo proxy.
 import { SignJWT, jwtVerify } from "jose";
 
-export const SESSION_COOKIE = "fiepdocs_session";
+export const SESSION_COOKIE = "docvia_session";
 export const SESSION_DURATION_MS = 8 * 60 * 60 * 1000; // 8h (um expediente)
 
 export type SessionPayload = { userId: string; role: string };

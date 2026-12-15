@@ -52,7 +52,7 @@ const HEARTBEAT_MS = 5 * 60 * 1000;
 
 export function DocumentEditor({ documentId, title, projectName, baseVersion, comments: initialComments, currentUserId, canModerate, aiEnabled, needsApproval, pendingProposal }: Props) {
   const router = useRouter();
-  const draftKey = `fiepdocs:draft:${documentId}:${baseVersion.id}`;
+  const draftKey = `docvia:draft:${documentId}:${baseVersion.id}`;
   const [lockError, setLockError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, FolderKanban, LayoutDashboard, LayoutTemplate, Mail, Search, Star, Users } from "lucide-react";
+import { Activity, FolderKanban, Gauge, LayoutDashboard, LayoutTemplate, Mail, Search, Star, Users } from "lucide-react";
 import { Logo } from "./logo";
 import { cn } from "@/lib/utils";
 import type { CurrentUser } from "@/lib/auth";
@@ -21,6 +21,7 @@ export function Sidebar({ user, favorites, projects }: { user: CurrentUser; favo
       ? [
           { href: "/admin/users", label: "Usuários", icon: Users },
           { href: "/admin/emails", label: "E-mails enviados", icon: Mail },
+          { href: "/admin/plan", label: "Meu plano", icon: Gauge },
         ]
       : []),
   ];
@@ -53,7 +54,7 @@ export function Sidebar({ user, favorites, projects }: { user: CurrentUser; favo
         <ProjectGroup title="Favoritos" icon={<Star className="h-3 w-3" />} items={favorites} pathname={pathname} empty="Marque projetos com ★" />
         <ProjectGroup title="Meus projetos" items={projects} pathname={pathname} empty="Você ainda não participa de projetos." />
       </nav>
-      <div className="border-t border-slate-200 p-4 text-xs text-slate-400">Sistema FIEP · uso interno</div>
+      <div className="border-t border-slate-200 p-4 text-xs text-slate-400">Docvia</div>
     </aside>
   );
 }

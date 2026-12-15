@@ -9,7 +9,7 @@ export type TemplateOption = {
   label: string;
   description: string | null;
   category: string | null;
-  origin: "SISTEMA" | "FIEP" | "PROJETO";
+  origin: "SISTEMA" | "ORG" | "PROJETO";
   projectName: string | null;
   createdBy: string | null;
   createdById: string | null;
@@ -35,7 +35,7 @@ export function builtinTemplates(): TemplateOption[] {
   return Object.entries(DOCUMENT_TEMPLATES).map(([key, t]) => ({
     key,
     label: t.label,
-    description: key === "BLANK" ? "Comece do zero." : "Modelo padrão do FIEP Docs.",
+    description: key === "BLANK" ? "Comece do zero." : "Modelo padrão do Docvia.",
     category: BUILTIN_CATEGORY[key] ?? null,
     origin: "SISTEMA",
     projectName: null,
@@ -49,12 +49,12 @@ export function builtinTemplates(): TemplateOption[] {
 }
 
 /**
- * Modelos que a pessoa pode usar: fixos + de toda a FIEP + dos projetos informados
+ * Modelos que a pessoa pode usar: fixos + de toda a organização + dos projetos informados
  * (na criação de documento, só o projeto atual; na galeria, os projetos da pessoa).
  */
-export async function listTemplates(projectIds: string[]): Promise<TemplateOption[]> {
+export async function listTemplates(organizationId: string, projectIds: string[]): Promise<TemplateOption[]> {
   const custom = await db.documentTemplate.findMany({
-    where: { deletedAt: null, OR: [{ projectId: null }, { projectId: { in: projectIds } }] },
+    where: { organizationId, deletedAt: null, OR: [{ projectId: null }, { projectId: { in: projectIds } }] },
     include: { createdBy: { select: { name: true } }, project: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
   });
@@ -65,7 +65,7 @@ export async function listTemplates(projectIds: string[]): Promise<TemplateOptio
       label: t.name,
       description: t.description,
       category: t.category,
-      origin: (t.projectId ? "PROJETO" : "FIEP") as TemplateOption["origin"],
+      origin: (t.projectId ? "PROJETO" : "ORG") as TemplateOption["origin"],
       projectName: t.project?.name ?? null,
       createdBy: t.createdBy.name,
       createdById: t.createdById,
@@ -78,15 +78,15 @@ export async function listTemplates(projectIds: string[]): Promise<TemplateOptio
 }
 
 /** Modelos sem o HTML (para listas no navegador, mais leves). */
-export async function listTemplateCards(projectIds: string[]) {
-  return (await listTemplates(projectIds)).map((t) => ({ ...t, html: undefined }));
+export async function listTemplateCards(organizationId: string, projectIds: string[]) {
+  return (await listTemplates(organizationId, projectIds)).map((t) => ({ ...t, html: undefined }));
 }
 
 /** HTML do modelo escolhido na criação, conferindo se ele pode ser usado neste projeto. */
-export async function templateHtml(key: string | undefined, projectId: string) {
+export async function templateHtml(key: string | undefined, projectId: string, organizationId: string) {
   if (!key || !key.startsWith("custom:")) return DOCUMENT_TEMPLATES[key ?? "BLANK"]?.html ?? "<p></p>";
   const t = await db.documentTemplate.findFirst({
-    where: { id: key.slice(7), deletedAt: null, OR: [{ projectId: null }, { projectId }] },
+    where: { id: key.slice(7), organizationId, deletedAt: null, OR: [{ projectId: null }, { projectId }] },
     select: { contentHtml: true },
   });
   return t?.contentHtml ?? "<p></p>";

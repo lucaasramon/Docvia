@@ -39,7 +39,7 @@ const list = z.array(z.string()).max(40);
 export const bpmnElementSchema = z.object({
   id: text().describe("Identificador curto e único dentro do processo, ex.: t1, d1, e_inicio"),
   tipo: z.enum(BPMN_ELEMENT_TYPES),
-  nome: text().describe("Rótulo curto. Tarefas: verbo no infinitivo + objeto (ex.: 'Validar matrícula'). Decisões: pergunta (ex.: 'Documentação completa?')."),
+  nome: text().describe("Rótulo curto. Tarefas: verbo no infinitivo + objeto (ex.: 'Validar cadastro'). Decisões: pergunta (ex.: 'Documentação completa?')."),
   raia: text().describe("id da raia (ator/área/sistema) responsável"),
   descricao: text().describe("O que acontece neste passo, segundo o documento"),
   entradas: list.optional().describe("Documentos, dados ou informações que o passo recebe"),

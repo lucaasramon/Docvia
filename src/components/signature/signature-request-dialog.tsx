@@ -69,7 +69,7 @@ export function SignatureRequestDialog({ documentId, versionLabel, users, curren
         open={open}
         onClose={() => setOpen(false)}
         title="Enviar para assinatura"
-        description={`Cada pessoa recebe um link pessoal por e-mail para ler a ${versionLabel} e assinar. Não precisa ter conta no FIEP Docs.`}
+        description={`Cada pessoa recebe um link pessoal por e-mail para ler a ${versionLabel} e assinar. Não precisa ter conta no Docvia.`}
         className="max-w-2xl"
       >
         <div className="max-h-[70vh] space-y-5 overflow-y-auto pr-1">
@@ -229,7 +229,7 @@ function PersonPicker({
       <div className="mb-2 flex gap-1 text-xs">
         {(
           [
-            { key: "system", label: "Alguém da FIEP", icon: ShieldCheck },
+            { key: "system", label: "Alguém da organização", icon: ShieldCheck },
             { key: "external", label: "Pessoa de fora (cliente)", icon: Building2 },
           ] as const
         ).map((t) => (

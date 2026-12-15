@@ -15,7 +15,7 @@ import type { InlineComment } from "./documents";
 
 async function loadEditableDoc(documentId: string) {
   const user = await requireUser();
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null }, include: { project: true } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } }, include: { project: true } });
   if (!doc) throw new Error("Documento não encontrado.");
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canEdit) throw new Error("Você não pode editar este documento.");
@@ -61,7 +61,7 @@ export async function suggestChangeSummary(input: {
       .join("\n")
       .slice(0, 60_000);
 
-    assertAiAvailable(user.id);
+    await assertAiAvailable(user);
     const result = await generateStructured({
       system: WRITING_RULES,
       schema: summarySchema,
@@ -85,7 +85,7 @@ const changesSchema = z.object({
 export async function summarizeChangesSince(input: { documentId: string; fromVersionId: string }): Promise<ActionResult<z.infer<typeof changesSchema>>> {
   try {
     const user = await requireUser();
-    const doc = await db.document.findFirst({ where: { id: input.documentId, deletedAt: null } });
+    const doc = await db.document.findFirst({ where: { id: input.documentId, deletedAt: null, project: { organizationId: user.organizationId } } });
     if (!doc) return { ok: false, error: "Documento não encontrado." };
     const [from, to] = await Promise.all([
       db.documentVersion.findFirst({ where: { id: input.fromVersionId, documentId: doc.id } }),
@@ -98,7 +98,7 @@ export async function summarizeChangesSince(input: { documentId: string; fromVer
       .join("\n")
       .slice(0, 60_000);
     if (!diff.trim()) return { ok: false, error: "O texto não mudou entre essas versões." };
-    assertAiAvailable(user.id);
+    await assertAiAvailable(user);
     const result = await generateStructured({
       system: WRITING_RULES,
       schema: changesSchema,
@@ -140,7 +140,7 @@ export async function reviewDocumentWithAi(input: { documentId: string; html: st
     const { user, doc } = await loadEditableDoc(input.documentId);
     const text = htmlToText(sanitizeDocumentHtml(input.html));
     if (text.length < 40) return { ok: false, error: "O documento ainda tem pouco texto para revisar." };
-    assertAiAvailable(user.id);
+    await assertAiAvailable(user);
     const category = DOCUMENT_CATEGORIES[doc.category as DocumentCategory] ?? doc.category;
     const result = await generateStructured({
       system: `${WRITING_RULES}\nVocê está revisando um documento como um revisor técnico experiente e cuidadoso.`,

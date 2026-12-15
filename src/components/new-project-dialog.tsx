@@ -18,7 +18,7 @@ export function NewProjectDialog() {
       <Dialog open={open} onClose={() => setOpen(false)} title="Novo projeto" description="Você será o responsável pelo projeto e poderá convidar outros colaboradores.">
         <form action={action} className="space-y-4">
           <Field label="Nome do projeto" htmlFor="name">
-            <Input id="name" name="name" required minLength={3} placeholder="Ex.: Portal do Aluno SENAI" autoFocus />
+            <Input id="name" name="name" required minLength={3} placeholder="Ex.: Portal do Cliente" autoFocus />
           </Field>
           <Field label="Descrição" htmlFor="description">
             <Textarea id="description" name="description" placeholder="Objetivo, área responsável, links úteis..." />

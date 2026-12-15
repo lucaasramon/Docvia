@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getDocumentComments, getDocumentContext } from "@/lib/queries";
-import { isAiConfigured } from "@/lib/ai";
+import { getPlanFlags } from "@/lib/plan";
 import { DocumentEditor } from "@/components/editor/document-editor";
 
 export const metadata: Metadata = { title: "Editar documento" };
@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: "Editar documento" };
 export default async function EditDocumentPage({ params }: PageProps<"/documents/[documentId]/edit">) {
   const { documentId } = await params;
   const { document: doc, access, user } = await getDocumentContext(documentId);
+  const flags = await getPlanFlags(user.organizationId);
   if (!access.canEdit || doc.kind !== "EDITOR" || doc.project.status !== "ATIVO") redirect(`/documents/${documentId}`);
   const [latest, comments, proposal] = await Promise.all([
     db.documentVersion.findUniqueOrThrow({ where: { id: doc.versions[0].id } }),
@@ -31,7 +32,7 @@ export default async function EditDocumentPage({ params }: PageProps<"/documents
       currentUserId={user.id}
       canModerate={access.canManage}
       comments={comments}
-      aiEnabled={isAiConfigured()}
+      aiEnabled={flags.aiConfigured}
       category={doc.category}
       needsApproval={!access.canManage}
       pendingProposal={

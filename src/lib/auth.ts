@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
+import { getBillingState } from "./billing";
 import { SESSION_COOKIE, SESSION_DURATION_MS, decryptSession, encryptSession } from "./session";
 
 export type CurrentUser = {
@@ -12,6 +13,7 @@ export type CurrentUser = {
   email: string;
   role: string;
   department: string | null;
+  organizationId: string;
 };
 
 export async function hashPassword(password: string) {
@@ -39,23 +41,34 @@ export async function destroySession() {
   store.delete(SESSION_COOKIE);
 }
 
-/** Usuário logado (ou null). Memoizado por requisição. */
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+/** Usuário da sessão e se a organização dele está bloqueada por falta de pagamento. Memoizado por requisição. */
+export const getSessionUser = cache(async (): Promise<{ user: CurrentUser; locked: boolean } | null> => {
   const store = await cookies();
   const session = await decryptSession(store.get(SESSION_COOKIE)?.value);
   if (!session) return null;
   const user = await db.user.findUnique({
     where: { id: session.userId },
-    select: { id: true, name: true, email: true, role: true, department: true, active: true },
+    select: { id: true, name: true, email: true, role: true, department: true, active: true, organizationId: true },
   });
   if (!user || !user.active) return null;
-  return { id: user.id, name: user.name, email: user.email, role: user.role, department: user.department };
+  const billing = await getBillingState(user.organizationId);
+  return {
+    user: { id: user.id, name: user.name, email: user.email, role: user.role, department: user.department, organizationId: user.organizationId },
+    locked: billing.locked,
+  };
 });
 
+/** Usuário logado (ou null). Organização bloqueada por falta de pagamento conta como sem acesso. */
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  const session = await getSessionUser();
+  return session && !session.locked ? session.user : null;
+}
+
 export async function requireUser() {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-  return user;
+  const session = await getSessionUser();
+  if (!session) redirect("/login");
+  if (session.locked) redirect("/assinatura-pendente");
+  return session.user;
 }
 
 export async function requireAdmin() {

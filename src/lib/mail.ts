@@ -28,14 +28,14 @@ function getTransporter() {
 
 export type MailResult = { status: "ENVIADO" | "NAO_CONFIGURADO" | "FALHOU"; error?: string };
 
-export async function sendMail(params: { to: string; subject: string; html: string; text?: string }): Promise<MailResult> {
+export async function sendMail(params: { to: string; subject: string; html: string; text?: string; organizationId?: string }): Promise<MailResult> {
   let result: MailResult;
   if (!isMailConfigured()) {
     result = { status: "NAO_CONFIGURADO" };
   } else {
     try {
       await getTransporter().sendMail({
-        from: process.env.MAIL_FROM ?? "FIEP Docs <no-reply@fiep.org.br>",
+        from: process.env.MAIL_FROM ?? "Docvia <no-reply@docvia.com>",
         to: params.to,
         subject: params.subject,
         html: params.html,
@@ -46,7 +46,7 @@ export async function sendMail(params: { to: string; subject: string; html: stri
       result = { status: "FALHOU", error: (e as Error).message.slice(0, 500) };
     }
   }
-  await db.emailLog.create({ data: { to: params.to, subject: params.subject, html: params.html, status: result.status, error: result.error ?? null } });
+  await db.emailLog.create({ data: { organizationId: params.organizationId ?? null, to: params.to, subject: params.subject, html: params.html, status: result.status, error: result.error ?? null } });
   return result;
 }
 
@@ -77,7 +77,7 @@ export function emailLayout(params: { title: string; paragraphs: string[]; butto
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0">
 <tr><td style="padding:18px 28px;border-bottom:1px solid #e2e8f0">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-    <td style="font-weight:800;font-size:14px;line-height:0.95;color:#192a6b;text-align:right;letter-spacing:-0.02em">Sistema<br>Fiep</td>
+    <td style="font-weight:800;font-size:14px;line-height:0.95;color:#192a6b;text-align:right;letter-spacing:-0.02em">Docvia</td>
     <td style="padding:0 10px"><div style="width:1px;height:26px;background:#cbd5e1"></div></td>
     <td style="font-weight:600;font-size:15px;color:#005ca9">Docs</td>
   </tr></table>
@@ -86,6 +86,6 @@ export function emailLayout(params: { title: string; paragraphs: string[]; butto
   <h1 style="margin:0 0 16px;font-size:20px;color:#0f172a">${escape(params.title)}</h1>
   ${body}${button}
 </td></tr>
-<tr><td style="padding:16px 28px;background:#f8fafc;font-size:12px;color:#94a3b8">${escape(params.footer ?? "E-mail automático do FIEP Docs. Não responda esta mensagem.")}</td></tr>
+<tr><td style="padding:16px 28px;background:#f8fafc;font-size:12px;color:#94a3b8">${escape(params.footer ?? "E-mail automático do Docvia. Não responda esta mensagem.")}</td></tr>
 </table></td></tr></table></body></html>`;
 }

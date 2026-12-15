@@ -7,8 +7,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "FIEP Docs", template: "%s · FIEP Docs" },
-  description: "Central de documentação de projetos do Sistema FIEP",
+  title: { default: "Docvia", template: "%s · Docvia" },
+  description: "Central de documentação de projetos da Docvia",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -1,25 +1,28 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { getProjectContext } from "@/lib/queries";
+import { getCurrentUser } from "@/lib/auth";
 import { versionLabel } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { DocumentsTable, type DocumentRow } from "@/components/documents-table";
 import { NewDocumentDialog } from "@/components/new-document-dialog";
 import { listTemplateCards } from "@/lib/template-library";
 import { isLockActive } from "@/lib/documents";
-import { isAiConfigured } from "@/lib/ai";
+import { getPlanFlags } from "@/lib/plan";
 import { AskAiButton } from "@/components/ask-ai";
 import { MeetingImport } from "@/components/meeting-import";
 
 export async function generateMetadata({ params }: PageProps<"/projects/[projectId]">): Promise<Metadata> {
   const { projectId } = await params;
-  const p = await db.project.findUnique({ where: { id: projectId }, select: { name: true } });
+  const viewer = await getCurrentUser();
+  const p = viewer ? await db.project.findFirst({ where: { id: projectId, organizationId: viewer.organizationId }, select: { name: true } }) : null;
   return { title: p?.name ?? "Projeto" };
 }
 
 export default async function ProjectDocumentsPage({ params }: PageProps<"/projects/[projectId]">) {
   const { projectId } = await params;
-  const { project, access } = await getProjectContext(projectId);
+  const { project, access, user } = await getProjectContext(projectId);
+  const aiOn = (await getPlanFlags(user.organizationId)).aiConfigured;
 
   const documents = await db.document.findMany({
     where: { projectId, deletedAt: null },
@@ -63,7 +66,7 @@ export default async function ProjectDocumentsPage({ params }: PageProps<"/proje
           <p className="text-xs text-slate-500">Cada alteração gera uma nova versão — as anteriores continuam disponíveis.</p>
         </div>
         <div className="flex items-center gap-2">
-          {isAiConfigured() && rows.length > 0 && (
+          {aiOn && rows.length > 0 && (
             <AskAiButton
               label="Perguntar à IA"
               title={`Pergunte aos documentos de ${project.name}`}
@@ -78,8 +81,8 @@ export default async function ProjectDocumentsPage({ params }: PageProps<"/proje
               ]}
             />
           )}
-          {canEdit && isAiConfigured() && rows.length > 0 && <MeetingImport projectId={project.id} />}
-          {canEdit && <NewDocumentDialog projectId={project.id} templates={await listTemplateCards([project.id])} />}
+          {canEdit && aiOn && rows.length > 0 && <MeetingImport projectId={project.id} />}
+          {canEdit && <NewDocumentDialog projectId={project.id} templates={await listTemplateCards(project.organizationId, [project.id])} />}
         </div>
       </div>
       <DocumentsTable rows={rows} canEdit={canEdit} />

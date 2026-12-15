@@ -1,4 +1,4 @@
-// Modelo de dados do FIEP Docs.
+// Modelo de dados do Docvia.
 // Campos de "status"/"role" são String (com os valores válidos definidos em src/lib/constants.ts)
 // para manter o schema portável entre SQLite (dev) e SQL Server/PostgreSQL (produção).
 
@@ -11,8 +11,49 @@ datasource db {
   provider = "sqlite"
 }
 
+/// Empresa cliente. Tudo (usuários, projetos, modelos) pertence a uma organização, que tem um plano.
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  plan      String   @default("ESSENCIAL") // ESSENCIAL | PROFISSIONAL | EMPRESARIAL
+  // MANUAL = contratado fora do sistema (plano trocado por linha de comando, sem bloqueio).
+  // ASSINATURA = paga pelo sistema (Mercado Pago): sem assinatura ativa, o acesso fica bloqueado.
+  billingMode String @default("MANUAL")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  projects  Project[]
+  templates DocumentTemplate[]
+  emails    EmailLog[]
+  subscriptions Subscription[]
+}
+
+/// Assinatura paga pelo Mercado Pago (cobrança recorrente mensal ou anual).
+model Subscription {
+  id              String    @id @default(cuid())
+  organizationId  String
+  plan            String // plano contratado: ESSENCIAL | PROFISSIONAL
+  cycle           String // MENSAL | ANUAL
+  amountCents     Int
+  status          String    @default("PENDENTE") // PENDENTE | ATIVA | PAUSADA | CANCELADA
+  payerEmail      String
+  mpPreapprovalId String?   @unique
+  checkoutUrl     String?
+  nextPaymentAt   DateTime?
+  lastPaymentAt   DateTime?
+  lastPaymentStatus String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+}
+
 model User {
   id           String   @id @default(cuid())
+  organizationId String
   name         String
   email        String   @unique
   passwordHash String
@@ -22,6 +63,7 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  organization      Organization       @relation(fields: [organizationId], references: [id])
   memberships       ProjectMember[]
   projectsCreated   Project[]         @relation("ProjectCreatedBy")
   documents         Document[]        @relation("DocumentCreatedBy")
@@ -45,7 +87,8 @@ model User {
 
 model Project {
   id          String   @id @default(cuid())
-  code        String   @unique // ex.: PRJ-0001
+  organizationId String
+  code        String // ex.: PRJ-0001 (único dentro da organização)
   name        String
   description String?
   status      String   @default("ATIVO") // ATIVO | ARQUIVADO
@@ -53,12 +96,16 @@ model Project {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  organization Organization @relation(fields: [organizationId], references: [id])
   createdBy User            @relation("ProjectCreatedBy", fields: [createdById], references: [id])
   members   ProjectMember[]
   documents Document[]
   auditLogs AuditLog[]
   favorites Favorite[]
   templates DocumentTemplate[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
 }
 
 model ProjectMember {
@@ -325,16 +372,18 @@ model DocumentTemplate {
   description String?
   category    String    @default("OUTRO")
   contentHtml String
-  projectId   String? // null = disponível em todos os projetos
+  organizationId String
+  projectId   String? // null = disponível em todos os projetos da organização
   createdById String
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
+  organization Organization @relation(fields: [organizationId], references: [id])
   project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
   createdBy User     @relation(fields: [createdById], references: [id])
 
-  @@index([projectId, deletedAt])
+  @@index([organizationId, projectId, deletedAt])
 }
 
 // Pedido de assinatura de uma versão do documento, em etapas (hierarquia):
@@ -388,12 +437,15 @@ model SignatureSigner {
 // Registro dos e-mails enviados (ou que seriam enviados, quando o SMTP não está configurado).
 model EmailLog {
   id        String   @id @default(cuid())
+  organizationId String?
   to        String
   subject   String
   html      String
   status    String // ENVIADO | NAO_CONFIGURADO | FALHOU
   error     String?
   createdAt DateTime @default(now())
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
 }

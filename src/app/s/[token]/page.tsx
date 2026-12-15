@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { buildOutline } from "@/lib/outline";
 import { isAiConfigured } from "@/lib/ai";
+import { hasFeature } from "@/lib/plan";
 import { SharedAsk } from "@/components/document/shared-ask";
 import { registerShareView, resolveShareLink } from "@/lib/share";
 import { getPassage } from "@/lib/passages";
@@ -146,7 +147,7 @@ export default async function SharedDocumentPage({ params, searchParams }: PageP
         )}
 
         <footer className="no-print flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pb-6 text-xs text-slate-500">
-          <span>Compartilhado por {link.createdBy} pelo FIEP Docs</span>
+          <span>Compartilhado por {link.createdBy} pelo Docvia</span>
           <span className="flex items-center gap-1">
             <Clock className="h-3.5 w-3.5" />
             {link.expiresAt ? `Link válido até ${formatDate(link.expiresAt)}` : "Link sem data de expiração"}
@@ -155,7 +156,7 @@ export default async function SharedDocumentPage({ params, searchParams }: PageP
         </footer>
       </main>
       {passage && <PassageFocus anchor={passage} containerSelector="#shared-doc-body .doc-content" />}
-      {link.allowQuestions && version.contentHtml !== null && isAiConfigured() && <SharedAsk token={link.token} title={doc.title} sharedBy={link.createdBy} />}
+      {link.allowQuestions && version.contentHtml !== null && isAiConfigured() && (await hasFeature(doc.organizationId, "ai")) && <SharedAsk token={link.token} title={doc.title} sharedBy={link.createdBy} />}
     </div>
   );
 }

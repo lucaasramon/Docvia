@@ -19,7 +19,7 @@ export function StatusControl({
   canManage: boolean;
 }) {
   const [pending, startTransition] = useTransition();
-  if (!canEdit) return <StatusBadge status={status} />;
+  if (!canEdit) return <StatusBadge status={status} />; // sem edição (ou plano sem fluxo de aprovação): só mostra o status
   const managerOnly: DocumentStatus[] = ["APROVADO", "OBSOLETO"];
   const locked = status === "APROVADO" && !canManage;
   return (

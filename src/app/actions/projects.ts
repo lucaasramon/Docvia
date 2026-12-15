@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { limitBlock } from "@/lib/plan";
 import { audit } from "@/lib/audit";
 import { ForbiddenError, assertCanManage } from "@/lib/permissions";
 import { PROJECT_ROLES } from "@/lib/constants";
@@ -15,8 +16,8 @@ const projectSchema = z.object({
   description: z.string().trim().max(2000).optional(),
 });
 
-async function nextProjectCode() {
-  const last = await db.project.findFirst({ orderBy: { code: "desc" }, select: { code: true } });
+async function nextProjectCode(organizationId: string) {
+  const last = await db.project.findFirst({ where: { organizationId }, orderBy: { code: "desc" }, select: { code: true } });
   const n = last ? Number(last.code.replace(/\D/g, "")) + 1 : 1;
   return `PRJ-${String(n).padStart(4, "0")}`;
 }
@@ -26,9 +27,13 @@ export async function createProject(_prev: ActionResult | null, formData: FormDa
   const parsed = projectSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
+  const blocked = await limitBlock(user.organizationId, "projects");
+  if (blocked) return { ok: false, error: blocked };
+
   const project = await db.project.create({
     data: {
-      code: await nextProjectCode(),
+      organizationId: user.organizationId,
+      code: await nextProjectCode(user.organizationId),
       name: parsed.data.name,
       description: parsed.data.description || null,
       createdById: user.id,
@@ -78,6 +83,10 @@ export async function toggleArchiveProject(projectId: string): Promise<ActionRes
   }
   const project = await db.project.findUniqueOrThrow({ where: { id: projectId } });
   const status = project.status === "ATIVO" ? "ARQUIVADO" : "ATIVO";
+  if (status === "ATIVO") {
+    const blocked = await limitBlock(user.organizationId, "projects");
+    if (blocked) return { ok: false, error: blocked };
+  }
   await db.project.update({ where: { id: projectId }, data: { status } });
   await audit({
     userId: user.id,
@@ -108,6 +117,8 @@ export async function addMember(
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
+  const target = await db.user.findFirst({ where: { id: parsed.data.userId, organizationId: user.organizationId }, select: { id: true } });
+  if (!target) return { ok: false, error: "Colaborador não encontrado." };
   const exists = await db.projectMember.findUnique({
     where: { projectId_userId: { projectId, userId: parsed.data.userId } },
   });

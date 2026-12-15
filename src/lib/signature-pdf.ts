@@ -22,7 +22,7 @@ export async function signedPdfResponse(requestId: string) {
   const body =
     version.contentHtml !== null
       ? `${version.contentHtml}${page}`
-      : `<h1>Certificado de assinaturas</h1><p>Arquivo: <strong>${version.fileName ?? "arquivo"}</strong> (${versionLabel(version)}). O arquivo original pode ser baixado no FIEP Docs.</p>${page}`;
+      : `<h1>Certificado de assinaturas</h1><p>Arquivo: <strong>${version.fileName ?? "arquivo"}</strong> (${versionLabel(version)}). O arquivo original pode ser baixado no Docvia.</p>${page}`;
   const pdf = await renderPdf(body, {
     title: doc.title,
     author: version.createdBy.name,

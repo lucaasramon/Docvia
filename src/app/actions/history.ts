@@ -23,10 +23,10 @@ export type ParagraphHistoryEntry = {
  * e devolve quando ele surgiu e cada vez que mudou, com autor e motivo informado na publicação.
  */
 export async function getParagraphHistory(input: { documentId: string; text: string }): Promise<ActionResult<ParagraphHistoryEntry[]>> {
-  await requireUser();
+  const user = await requireUser();
   const parsed = z.object({ documentId: z.string().min(1), text: z.string().trim().min(1).max(20_000) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Parágrafo inválido." };
-  const doc = await db.document.findFirst({ where: { id: parsed.data.documentId, deletedAt: null }, select: { id: true } });
+  const doc = await db.document.findFirst({ where: { id: parsed.data.documentId, deletedAt: null, project: { organizationId: user.organizationId } }, select: { id: true } });
   if (!doc) return { ok: false, error: "Documento não encontrado." };
 
   const versions = await db.documentVersion.findMany({

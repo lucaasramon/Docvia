@@ -31,7 +31,7 @@ export async function createPassageLink(input: z.infer<typeof schema>): Promise<
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { documentId, versionId, quote, prefix, suffix, target, shareLinkId, createPublic } = parsed.data;
 
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null }, select: { id: true, projectId: true } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } }, select: { id: true, projectId: true } });
   if (!doc) return { ok: false, error: "Documento não encontrado." };
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canView) return { ok: false, error: "Você não tem acesso a este documento." };

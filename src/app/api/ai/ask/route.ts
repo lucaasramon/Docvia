@@ -28,11 +28,11 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Pedido inválido." }, { status: 400 });
   const { projectId, documentId, question, history } = parsed.data;
 
-  const project = await db.project.findUnique({ where: { id: projectId } });
+  const project = await db.project.findFirst({ where: { id: projectId, organizationId: user.organizationId } });
   if (!project) return NextResponse.json({ error: "Projeto não encontrado." }, { status: 404 });
 
   try {
-    assertAiAvailable(user.id);
+    await assertAiAvailable(user);
   } catch (e) {
     const err = e as AiError;
     return NextResponse.json({ error: err.message }, { status: err.status });

@@ -13,12 +13,13 @@ export const metadata: Metadata = { title: "Usuários" };
 export default async function UsersPage() {
   const admin = await requireAdmin();
   const users = await db.user.findMany({
+    where: { organizationId: admin.organizationId },
     orderBy: [{ active: "desc" }, { name: "asc" }],
     include: { _count: { select: { memberships: true, versions: true } } },
   });
   return (
     <>
-      <PageHeader title="Usuários" description="Gerencie quem tem acesso ao FIEP Docs." />
+      <PageHeader title="Usuários" description="Gerencie quem tem acesso ao Docvia." />
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <Card>
           <CardHeader title={`${users.length} usuário(s)`} />

@@ -189,7 +189,7 @@ export async function renderPdf(html: string, meta: ExportMeta): Promise<Buffer>
     const doc: TDocumentDefinitions = {
       pageSize: "A4",
       pageMargins: [56, 64, 56, 64],
-      info: { title: meta.title, author: meta.author, creator: "FIEP Docs" },
+      info: { title: meta.title, author: meta.author, creator: "Docvia" },
       defaultStyle: { font: "Roboto", fontSize: 10.5, lineHeight: 1.25, color: "#1e293b" },
       header: () => ({ text: meta.subtitle, fontSize: 8, color: "#64748b", margin: [56, 28, 56, 0] }),
       footer: (currentPage, pageCount) => ({

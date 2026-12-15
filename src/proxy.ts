@@ -11,6 +11,12 @@ export async function proxy(request: NextRequest) {
   // Assinatura por link pessoal (clientes de fora não têm conta): o token é a autorização.
   if (request.nextUrl.pathname.startsWith("/assinar/")) return NextResponse.next();
 
+  // Página de apresentação do produto: visitantes sem sessão veem a landing page em "/" (a URL não muda).
+  if (!session && request.nextUrl.pathname === "/") return NextResponse.rewrite(new URL("/inicio", request.url));
+  if (request.nextUrl.pathname === "/inicio") return NextResponse.next();
+  // Contratação: a pessoa ainda não tem conta.
+  if (request.nextUrl.pathname === "/contratar") return NextResponse.next();
+
   if (!session && !isLogin) {
     const url = new URL("/login", request.url);
     // Mantém a busca (ex.: ?trecho=…) para voltar ao mesmo ponto depois do login.

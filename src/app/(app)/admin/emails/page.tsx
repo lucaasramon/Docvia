@@ -21,7 +21,7 @@ const STATUS = {
 export default async function EmailsPage() {
   const user = await requireUser();
   if (user.role !== "ADMIN") notFound();
-  const emails = await db.emailLog.findMany({ orderBy: { createdAt: "desc" }, take: 100 });
+  const emails = await db.emailLog.findMany({ where: { organizationId: user.organizationId }, orderBy: { createdAt: "desc" }, take: 100 });
   return (
     <>
       <PageHeader

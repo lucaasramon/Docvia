@@ -4,8 +4,8 @@
  */
 export type WatchedJob = { id: string; documentId: string; label: string };
 
-const KEY = "fiepdocs:bpmn-jobs";
-export const JOBS_EVENT = "fiepdocs:jobs-changed";
+const KEY = "docvia:bpmn-jobs";
+export const JOBS_EVENT = "docvia:jobs-changed";
 
 export function readWatchedJobs(): WatchedJob[] {
   try {
