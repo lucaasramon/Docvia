@@ -1,26 +1,97 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-brand-50: #eef5fc;
+  --color-brand-100: #d6e7f7;
+  --color-brand-200: #a9cdef;
+  --color-brand-500: #1f6fbf;
+  --color-brand-600: #005ca9;
+  --color-brand-700: #004a8a;
+  --color-brand-800: #003a6c;
+  --color-brand-900: #002a4f;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ---------- Conteúdo de documentos (editor e visualização) ---------- */
+.doc-content {
+  @apply text-[15px] leading-7 text-slate-800;
+}
+.doc-content:focus { outline: none; }
+.doc-content h1 { @apply mt-6 mb-3 text-3xl font-bold text-slate-900; }
+.doc-content h2 { @apply mt-6 mb-2 text-xl font-semibold text-slate-900; }
+.doc-content h3 { @apply mt-4 mb-2 text-lg font-semibold text-slate-900; }
+.doc-content h4 { @apply mt-3 mb-1 font-semibold; }
+.doc-content > :first-child { @apply mt-0; }
+.doc-content p { @apply my-2 min-h-[1.5em]; }
+.doc-content ul { @apply my-2 list-disc pl-6; }
+.doc-content ol { @apply my-2 list-decimal pl-6; }
+.doc-content li > p { @apply my-0.5; }
+.doc-content a { @apply text-brand-600 underline; }
+.doc-content blockquote { @apply my-3 border-l-4 border-brand-200 bg-brand-50/50 py-1 pl-4 italic text-slate-700; }
+.doc-content code { @apply rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.85em]; }
+.doc-content pre { @apply my-3 overflow-x-auto rounded-lg bg-slate-900 p-4 font-mono text-sm text-slate-100; }
+.doc-content pre code { @apply bg-transparent p-0 text-inherit; }
+.doc-content hr { @apply my-6 border-slate-200; }
+.doc-content mark { @apply rounded-sm bg-yellow-200 px-0.5; }
+.doc-content img { @apply my-3 max-w-full rounded; }
+.doc-content table { @apply my-4 w-full table-fixed border-collapse overflow-hidden text-sm; }
+.doc-content th,
+.doc-content td { @apply relative border border-slate-300 px-3 py-1.5 align-top; }
+.doc-content th { @apply bg-slate-100 text-left font-semibold; }
+.doc-content .selectedCell::after { content: ""; @apply pointer-events-none absolute inset-0 bg-brand-100/60; }
+.doc-content .column-resize-handle { @apply pointer-events-none absolute top-0 -right-0.5 bottom-0 w-1 bg-brand-500; }
+.doc-content .tableWrapper { @apply overflow-x-auto; }
+.doc-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  @apply pointer-events-none float-left h-0 text-slate-400;
+}
+
+/* Comparação de versões */
+.diff-added { @apply rounded-sm bg-emerald-100 text-emerald-900; }
+.diff-removed { @apply rounded-sm bg-rose-100 text-rose-900 line-through; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { @apply bg-white; }
+  .print-page { box-shadow: none !important; border: none !important; padding: 0 !important; }
+}
+
+/* Comentários ancorados em trechos do texto */
+.comments-on span[data-comment-id] { @apply cursor-pointer rounded-sm border-b-2 border-amber-400 bg-amber-100 transition-colors; }
+.comments-on span[data-comment-id]:hover { @apply bg-amber-200; }
+.comment-pending { @apply rounded-sm border-b-2 border-dashed border-amber-500 bg-amber-200; }
+@media print {
+  .comments-on span[data-comment-id] { background: none !important; border: none !important; }
+}
+.doc-content [id^="secao-"] { scroll-margin-top: 5rem; }
+
+/* Link para um trecho ("?trecho=…"): destaque azul que pisca ao chegar. */
+.doc-content span.passage-focus[data-comment-id] { background-color: rgb(191 219 254); border-bottom: 2px solid rgb(37 99 235); border-radius: 2px; cursor: text; animation: passage-pulse 1.4s ease-out 0.3s 2; }
+.doc-content .passage-focus-block { background-color: rgb(219 234 254); box-shadow: -10px 0 0 rgb(219 234 254), -13px 0 0 rgb(37 99 235); border-radius: 2px; animation: passage-pulse 1.4s ease-out 0.3s 2; }
+@keyframes passage-pulse { 0% { box-shadow: 0 0 0 0 rgb(59 130 246 / 0.6); } 100% { box-shadow: 0 0 0 10px rgb(59 130 246 / 0); } }
+@media print { .doc-content span.passage-focus[data-comment-id], .doc-content .passage-focus-block { background: none !important; border: none !important; box-shadow: none !important; } }
+
+/* "O que mudou desde a sua última leitura": blocos novos ou alterados (sem deslocar o texto). */
+.show-changes .changed-since-read { background-color: rgb(236 253 245); box-shadow: -10px 0 0 rgb(236 253 245), -13px 0 0 rgb(16 185 129); border-radius: 2px; }
+@media print { .show-changes .changed-since-read { background: none; box-shadow: none; } }
+
+/* Entrada suave dos menus flutuantes (barra da seleção, link do trecho). */
+.pop-in { animation: pop-in 140ms cubic-bezier(0.16, 1, 0.3, 1); transform-origin: top center; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(4px) scale(0.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pop-in { animation: none; } }
+
+/* BPMN: animações do cartão de progresso e das setas destacadas */
+@keyframes bpmn-flow { to { stroke-dashoffset: -20; } }
+.bpmn-progress-art .flow { stroke-dasharray: 5 5; animation: bpmn-flow 1s linear infinite; }
+@keyframes bpmn-shimmer { from { background-position: -200px 0; } to { background-position: 200px 0; } }
+.bpmn-progress-bar { background-image: linear-gradient(90deg, rgba(255,255,255,.7), #fff, rgba(255,255,255,.7)); background-size: 200px 100%; animation: bpmn-shimmer 1.4s linear infinite; }
+.bpmn-edge-active { stroke-dasharray: 7 5; animation: bpmn-flow .8s linear infinite; }
+.bpmn-canvas { background-color: #f8fafc; background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 22px 22px; }
+@media (prefers-reduced-motion: reduce) {
+  .bpmn-progress-art .flow, .bpmn-progress-bar, .bpmn-edge-active { animation: none; }
 }

@@ -1,0 +1,428 @@
+// Modelo de dados do FIEP Docs.
+// Campos de "status"/"role" são String (com os valores válidos definidos em src/lib/constants.ts)
+// para manter o schema portável entre SQLite (dev) e SQL Server/PostgreSQL (produção).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("MEMBER") // ADMIN | MEMBER
+  department   String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  memberships       ProjectMember[]
+  projectsCreated   Project[]         @relation("ProjectCreatedBy")
+  documents         Document[]        @relation("DocumentCreatedBy")
+  lockedDocuments   Document[]        @relation("DocumentLockedBy")
+  versions          DocumentVersion[]
+  comments          Comment[]
+  auditLogs         AuditLog[]
+  favorites         Favorite[]
+  notifications     Notification[]    @relation("NotificationsReceived")
+  notificationsSent Notification[]    @relation("NotificationsSent")
+  shareLinks        ShareLink[]
+  documentReads     DocumentRead[]
+  changeRequests    ChangeRequest[]   @relation("ChangeRequestCreatedBy")
+  changeReviews     ChangeRequest[]   @relation("ChangeRequestReviewedBy")
+  passageLinks      PassageLink[]
+  templates         DocumentTemplate[]
+  signatureRequests SignatureRequest[]
+  signatureSlots    SignatureSigner[]
+  bpmnDiagrams      BpmnDiagram[]
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  code        String   @unique // ex.: PRJ-0001
+  name        String
+  description String?
+  status      String   @default("ATIVO") // ATIVO | ARQUIVADO
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy User            @relation("ProjectCreatedBy", fields: [createdById], references: [id])
+  members   ProjectMember[]
+  documents Document[]
+  auditLogs AuditLog[]
+  favorites Favorite[]
+  templates DocumentTemplate[]
+}
+
+model ProjectMember {
+  id        String   @id @default(cuid())
+  projectId String
+  userId    String
+  role      String   @default("EDITOR") // OWNER | EDITOR | VIEWER
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+}
+
+model Document {
+  id          String    @id @default(cuid())
+  projectId   String
+  code        String // ex.: DOC-001 (único dentro do projeto)
+  title       String
+  description String?
+  category    String    @default("OUTRO")
+  kind        String    @default("EDITOR") // EDITOR (editado no sistema) | ARQUIVO (upload)
+  status      String    @default("RASCUNHO") // RASCUNHO | EM_REVISAO | APROVADO | OBSOLETO
+  tags        String? // separadas por vírgula
+  createdById String
+  lockedById  String?
+  lockedAt    DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy  User              @relation("DocumentCreatedBy", fields: [createdById], references: [id])
+  lockedBy   User?             @relation("DocumentLockedBy", fields: [lockedById], references: [id])
+  versions   DocumentVersion[]
+  comments   Comment[]
+  shareLinks ShareLink[]
+  reads      DocumentRead[]
+  changeRequests ChangeRequest[]
+  passageLinks   PassageLink[]
+  signatureRequests SignatureRequest[]
+  bpmnDiagrams      BpmnDiagram[]
+
+  @@unique([projectId, code])
+  @@index([projectId, deletedAt])
+}
+
+model DocumentVersion {
+  id            String   @id @default(cuid())
+  documentId    String
+  major         Int
+  minor         Int
+  changeSummary String
+  // Documentos do tipo EDITOR: conteúdo HTML (sanitizado) e texto puro (busca/comparação)
+  contentHtml   String?
+  contentText   String?
+  // Documentos do tipo ARQUIVO
+  fileName      String?
+  mimeType      String?
+  fileSize      Int?
+  storageKey    String?
+  checksum      String?
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  document   Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdBy  User        @relation(fields: [createdById], references: [id])
+  comments   Comment[]
+  shareLinks ShareLink[]
+  changeRequests ChangeRequest[]
+  signatureRequests SignatureRequest[]
+  bpmnDiagrams      BpmnDiagram[]
+
+  @@unique([documentId, major, minor])
+  @@index([documentId, createdAt])
+}
+
+model Comment {
+  id             String   @id @default(cuid())
+  documentId     String
+  versionId      String?
+  authorId       String
+  body           String
+  // Trecho do documento ao qual o comentário se refere (comentário ancorado no texto)
+  quote          String?
+  // Texto logo antes e logo depois do trecho: acha o lugar certo quando o trecho se repete
+  quotePrefix    String?
+  quoteSuffix    String?
+  // Sugestão gerada pela IA (a pedido do autor) na revisão automática
+  aiGenerated    Boolean  @default(false)
+  // Texto proposto para o trecho (ex.: alterações vindas de uma reunião): o autor aplica com um clique
+  suggestion     String?
+  // replace = substitui o trecho; insert_after = acrescenta depois do parágrafo do trecho
+  suggestionMode String?
+  // Resposta a outro comentário (conversa); só o comentário raiz tem trecho e status
+  parentId       String?
+  resolved       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  document Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version  DocumentVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  author   User             @relation(fields: [authorId], references: [id])
+  parent   Comment?         @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Comment[]        @relation("CommentReplies")
+
+  @@index([documentId, createdAt])
+}
+
+/// Avisos dentro do sistema (sino no topo da tela).
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  actorId   String?
+  type      String // COMMENT | REPLY | REVIEW_REQUESTED | STATUS_CHANGED | VERSION_PUBLISHED
+  title     String
+  body      String?
+  link      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user  User  @relation("NotificationsReceived", fields: [userId], references: [id], onDelete: Cascade)
+  actor User? @relation("NotificationsSent", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, read, createdAt])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+}
+
+// Trilha de auditoria: toda ação relevante fica registrada (quem, o quê, quando).
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  projectId  String?
+  action     String // ex.: DOCUMENT_VERSION_CREATED
+  entityType String // PROJECT | DOCUMENT | VERSION | MEMBER | COMMENT
+  entityId   String
+  details    String? // JSON
+  createdAt  DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id])
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+}
+
+/// Link público (somente leitura, sem login) para um documento.
+model ShareLink {
+  id            String    @id @default(cuid())
+  token         String    @unique
+  documentId    String
+  /// Versão fixa; vazio = sempre a versão mais recente.
+  versionId     String?
+  allowDownload Boolean   @default(true)
+  expiresAt     DateTime?
+  revokedAt     DateTime?
+  views         Int       @default(0)
+  lastViewedAt  DateTime?
+  createdById   String
+  createdAt     DateTime  @default(now())
+
+  document       Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version        DocumentVersion? @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  createdBy      User             @relation(fields: [createdById], references: [id])
+  /// Quem recebe o link pode fazer perguntas à IA sobre o documento.
+  allowQuestions Boolean          @default(true)
+  questions      ShareQuestion[]
+
+  @@index([documentId])
+}
+
+/// Última versão de cada documento que a pessoa abriu ("o que mudou desde a sua última leitura").
+model DocumentRead {
+  id         String   @id @default(cuid())
+  userId     String
+  documentId String
+  versionId  String
+  readAt     DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, documentId])
+}
+
+/// Pergunta feita à IA por quem recebeu um link público (volta para quem compartilhou).
+model ShareQuestion {
+  id          String   @id @default(cuid())
+  shareLinkId String
+  question    String
+  answer      String
+  createdAt   DateTime @default(now())
+
+  shareLink ShareLink @relation(fields: [shareLinkId], references: [id], onDelete: Cascade)
+
+  @@index([shareLinkId, createdAt])
+}
+
+// Alteração proposta por um editor: só vira versão depois que o responsável aprova.
+model ChangeRequest {
+  id            String    @id @default(cuid())
+  documentId    String
+  baseVersionId String // versão a partir da qual a pessoa editou
+  changeSummary String
+  bump          String    @default("minor") // major | minor
+  // Documentos do tipo EDITOR
+  contentHtml   String?
+  contentText   String?
+  // Documentos do tipo ARQUIVO
+  fileName      String?
+  mimeType      String?
+  fileSize      Int?
+  storageKey    String?
+  checksum      String?
+  status        String    @default("PENDENTE") // PENDENTE | APROVADA | RECUSADA | CANCELADA
+  createdById   String
+  createdAt     DateTime  @default(now())
+  reviewedById  String?
+  reviewedAt    DateTime?
+  reviewNote    String?
+  versionId     String? // versão criada na aprovação
+
+  document    Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  baseVersion DocumentVersion @relation(fields: [baseVersionId], references: [id], onDelete: Cascade)
+  createdBy   User            @relation("ChangeRequestCreatedBy", fields: [createdById], references: [id])
+  reviewedBy  User?           @relation("ChangeRequestReviewedBy", fields: [reviewedById], references: [id])
+
+  @@index([documentId, status])
+  @@index([status, createdAt])
+}
+
+// Link para um trecho específico do documento ("?trecho=<id>"): abre o documento já no ponto certo.
+// Guarda o texto com um pouco de contexto antes/depois para reencontrá-lo mesmo em versões novas.
+model PassageLink {
+  id          String   @id // curto e aleatório, vai na URL
+  documentId  String
+  versionId   String // versão em que o trecho foi selecionado
+  quote       String
+  prefix      String
+  suffix      String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  document  Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@index([documentId])
+}
+
+// Modelo de documento criado pela equipe (além dos modelos fixos do sistema).
+model DocumentTemplate {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  category    String    @default("OUTRO")
+  contentHtml String
+  projectId   String? // null = disponível em todos os projetos
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User     @relation(fields: [createdById], references: [id])
+
+  @@index([projectId, deletedAt])
+}
+
+// Pedido de assinatura de uma versão do documento, em etapas (hierarquia):
+// cada etapa só é enviada depois que todos da etapa anterior aprovaram/assinaram.
+model SignatureRequest {
+  id           String    @id @default(cuid())
+  documentId   String
+  versionId    String // versão que está sendo assinada
+  contentHash  String // sha256 do conteúdo assinado (prova de integridade)
+  message      String?
+  status       String    @default("EM_ANDAMENTO") // EM_ANDAMENTO | CONCLUIDA | RECUSADA | CANCELADA
+  currentStage Int       @default(1)
+  createdById  String
+  createdAt    DateTime  @default(now())
+  completedAt  DateTime?
+  cancelledAt  DateTime?
+
+  document  Document          @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version   DocumentVersion   @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  createdBy User              @relation(fields: [createdById], references: [id])
+  signers   SignatureSigner[]
+
+  @@index([documentId, createdAt])
+}
+
+model SignatureSigner {
+  id             String    @id @default(cuid())
+  requestId      String
+  stage          Int // 1, 2, 3...: ordem da hierarquia
+  role           String // APROVADOR | SIGNATARIO
+  name           String
+  email          String
+  userId         String? // quando é alguém do sistema
+  token          String    @unique // link pessoal de assinatura
+  status         String    @default("AGUARDANDO") // AGUARDANDO (etapa não chegou) | PENDENTE | ASSINADO | RECUSADO | CANCELADO
+  sentAt         DateTime?
+  viewedAt       DateTime?
+  signedAt       DateTime?
+  signatureName  String? // nome digitado ao assinar
+  signatureImage String? // assinatura desenhada (PNG em data URL)
+  declineReason  String?
+  ip             String?
+  userAgent      String?
+
+  request SignatureRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user    User?            @relation(fields: [userId], references: [id])
+
+  @@index([requestId, stage])
+}
+
+// Registro dos e-mails enviados (ou que seriam enviados, quando o SMTP não está configurado).
+model EmailLog {
+  id        String   @id @default(cuid())
+  to        String
+  subject   String
+  html      String
+  status    String // ENVIADO | NAO_CONFIGURADO | FALHOU
+  error     String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Desenho BPMN gerado pela IA a partir de uma versão do documento.
+/// A geração roda em segundo plano: o andamento e os resultados parciais ficam salvos aqui,
+/// para a pessoa poder sair da tela e para retomar se o servidor reiniciar no meio.
+model BpmnDiagram {
+  id          String    @id @default(cuid())
+  documentId  String
+  versionId   String
+  status      String    @default("NA_FILA") // NA_FILA | PROCESSANDO | CONCLUIDO | FALHOU | CANCELADO
+  progress    Int       @default(0) // 0 a 100
+  stepLabel   String    @default("Na fila")
+  totalParts  Int       @default(0)
+  doneParts   Int       @default(0)
+  partials    String? // JSON: anotações extraídas de cada parte do documento
+  resultJson  String? // JSON: o desenho final (processos, raias, elementos, fluxos)
+  error       String?
+  createdById String
+  createdAt   DateTime  @default(now())
+  startedAt   DateTime?
+  heartbeatAt DateTime?
+  finishedAt  DateTime?
+
+  document  Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version   DocumentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  createdBy User            @relation(fields: [createdById], references: [id])
+
+  @@index([documentId, createdAt])
+  @@index([status])
+}
