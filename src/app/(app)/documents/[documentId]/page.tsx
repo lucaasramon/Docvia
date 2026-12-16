@@ -31,11 +31,12 @@ import { PassageFocus } from "@/components/document/passage-focus";
 import { DocumentTabs } from "@/components/document/document-tabs";
 import { PermanentLinks } from "@/components/document/permanent-links";
 import { getCurrentUser } from "@/lib/auth";
+import { visibleProjects } from "@/lib/permissions";
 
 export async function generateMetadata({ params }: PageProps<"/documents/[documentId]">): Promise<Metadata> {
   const { documentId } = await params;
   const viewer = await getCurrentUser();
-  const d = viewer ? await db.document.findFirst({ where: { id: documentId, project: { organizationId: viewer.organizationId } }, select: { title: true } }) : null;
+  const d = viewer ? await db.document.findFirst({ where: { id: documentId, project: visibleProjects(viewer) }, select: { title: true } }) : null;
   return { title: d?.title ?? "Documento" };
 }
 

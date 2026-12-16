@@ -131,7 +131,12 @@ function statusNote(status: string | undefined) {
  */
 export function streamText({ system, prompt, effort = "medium", maxTokens = 32000, cachedContext }: StreamParams): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
+  // Quem pediu fechou a tela: paramos de escrever (o controller já não aceita nada).
+  let cancelled = false;
   return new ReadableStream({
+    cancel() {
+      cancelled = true;
+    },
     async start(controller) {
       try {
         let status: string | undefined;
@@ -150,6 +155,7 @@ export function streamText({ system, prompt, effort = "medium", maxTokens = 3200
               { ...REQUEST_OPTIONS, timeout_ms: STREAM_TIMEOUT_MS },
             );
             for await (const event of stream) {
+              if (cancelled) return;
               if (event.event_type === "step.delta" && event.delta.type === "text") {
                 sentText = true;
                 controller.enqueue(encoder.encode(event.delta.text));
@@ -169,10 +175,12 @@ export function streamText({ system, prompt, effort = "medium", maxTokens = 3200
             console.warn(`[ai] ${MODELS[i]} indisponível (${errorStatus(e) || (e as Error).message}); tentando ${MODELS[i + 1]}`);
           }
         }
+        if (cancelled) return;
         const note = statusNote(status);
         if (note) controller.enqueue(encoder.encode(note));
         controller.close();
       } catch (e) {
+        if (cancelled) return;
         // O texto parcial já foi enviado; acrescenta um marcador de erro que o cliente reconhece.
         controller.enqueue(encoder.encode(`\n\n${AI_STREAM_ERROR_MARK}${toAiError(e).message}`));
         controller.close();

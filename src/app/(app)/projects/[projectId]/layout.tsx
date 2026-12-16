@@ -1,4 +1,4 @@
-import { Archive } from "lucide-react";
+import { Archive, Lock } from "lucide-react";
 import { getProjectContext } from "@/lib/queries";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,11 @@ export default async function ProjectLayout({ children, params }: LayoutProps<"/
             {project.status === "ARQUIVADO" && (
               <Badge className="bg-amber-50 text-amber-800 ring-amber-200">
                 <Archive className="h-3 w-3" /> Arquivado
+              </Badge>
+            )}
+            {project.restricted && (
+              <Badge>
+                <Lock className="h-3 w-3" /> Restrito
               </Badge>
             )}
             {!access.role && <Badge>Somente leitura</Badge>}

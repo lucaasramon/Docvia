@@ -7,13 +7,15 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { limitBlock } from "@/lib/plan";
 import { audit } from "@/lib/audit";
-import { ForbiddenError, assertCanManage } from "@/lib/permissions";
+import { ForbiddenError, assertCanManage, getProjectAccess } from "@/lib/permissions";
 import { PROJECT_ROLES } from "@/lib/constants";
 import type { ActionResult } from "./types";
 
 const projectSchema = z.object({
   name: z.string().trim().min(3, "O nome precisa ter ao menos 3 caracteres.").max(120),
   description: z.string().trim().max(2000).optional(),
+  // Caixa de seleção: o formulário só envia o campo quando está marcada.
+  restricted: z.literal("on").optional(),
 });
 
 async function nextProjectCode(organizationId: string) {
@@ -36,6 +38,7 @@ export async function createProject(_prev: ActionResult | null, formData: FormDa
       code: await nextProjectCode(user.organizationId),
       name: parsed.data.name,
       description: parsed.data.description || null,
+      restricted: parsed.data.restricted === "on",
       createdById: user.id,
       members: { create: { userId: user.id, role: "OWNER" } },
     },
@@ -67,10 +70,10 @@ export async function updateProject(
 
   await db.project.update({
     where: { id: projectId },
-    data: { name: parsed.data.name, description: parsed.data.description || null },
+    data: { name: parsed.data.name, description: parsed.data.description || null, restricted: parsed.data.restricted === "on" },
   });
   await audit({ userId: user.id, projectId, action: "PROJECT_UPDATED", entityType: "PROJECT", entityId: projectId });
-  revalidatePath(`/projects/${projectId}`, "layout");
+  revalidatePath("/", "layout");
   return { ok: true, message: "Projeto atualizado." };
 }
 
@@ -201,6 +204,7 @@ async function ensureNotLastOwner(projectId: string, memberId: string, newRole: 
 
 export async function toggleFavorite(projectId: string): Promise<ActionResult> {
   const user = await requireUser();
+  if (!(await getProjectAccess(user, projectId)).canView) return { ok: false, error: "Projeto não encontrado." };
   const key = { userId_projectId: { userId: user.id, projectId } };
   const existing = await db.favorite.findUnique({ where: key });
   if (existing) await db.favorite.delete({ where: key });

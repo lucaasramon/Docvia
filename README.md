@@ -1,6 +1,6 @@
 # Docvia
 
-Central interna de documentação de projetos da Docvia: cada projeto reúne seus documentos, e cada alteração gera uma **nova versão**. As versões anteriores continuam disponíveis para consulta, comparação e restauração.
+Docvia é uma central de documentação de projetos para empresas: cada projeto reúne seus documentos, e cada alteração gera uma **nova versão**. As versões anteriores continuam disponíveis para consulta, comparação e restauração.
 
 ## Como rodar
 
@@ -119,7 +119,7 @@ Cuidados já tomados:
 | Editar projeto, gerenciar membros, arquivar | | | ✓ | ✓ |
 | Gerenciar usuários | | | | ✓ |
 
-Qualquer colaborador autenticado pode **visualizar** todos os projetos (é um canal interno). Para restringir a leitura apenas aos membros, altere `getProjectAccess` em `src/lib/permissions.ts`.
+Nos projetos abertos, qualquer colaborador da organização pode **visualizar**. Um projeto marcado como **restrito** (ao criar ou em Configurações) só aparece para os membros e para os administradores. Links públicos e pedidos de assinatura são compartilhamentos explícitos e continuam valendo.
 
 ## Stack
 

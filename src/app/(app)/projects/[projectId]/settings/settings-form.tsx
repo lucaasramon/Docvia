@@ -4,9 +4,10 @@ import { useActionState, useEffect, useTransition } from "react";
 import { toast } from "sonner";
 import { toggleArchiveProject, updateProject } from "@/app/actions/projects";
 import { Button } from "@/components/ui/button";
+import { RestrictedField } from "@/components/restricted-field";
 import { Field, FormError, Input, Textarea } from "@/components/ui/form";
 
-export function ProjectSettingsForm({ projectId, name, description }: { projectId: string; name: string; description: string }) {
+export function ProjectSettingsForm({ projectId, name, description, restricted }: { projectId: string; name: string; description: string; restricted: boolean }) {
   const [state, action, pending] = useActionState(updateProject.bind(null, projectId), null);
   useEffect(() => {
     if (state?.ok) toast.success(state.message);
@@ -19,6 +20,7 @@ export function ProjectSettingsForm({ projectId, name, description }: { projectI
       <Field label="Descrição" htmlFor="description">
         <Textarea id="description" name="description" defaultValue={description} rows={4} />
       </Field>
+      <RestrictedField key={String(restricted)} defaultChecked={restricted} />
       <FormError message={state && !state.ok ? state.error : undefined} />
       <div className="flex justify-end">
         <Button type="submit" disabled={pending}>{pending ? "Salvando..." : "Salvar alterações"}</Button>

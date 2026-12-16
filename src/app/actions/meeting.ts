@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { getProjectAccess } from "@/lib/permissions";
+import { getProjectAccess, visibleProjects } from "@/lib/permissions";
 import { htmlToText, sanitizeDocumentHtml } from "@/lib/html";
 import { assertAiAvailable, generateStructured, toAiError, WRITING_RULES } from "@/lib/ai";
 import { withUniqueCode } from "@/lib/documents";
@@ -25,7 +25,7 @@ function fail(e: unknown): { ok: false; error: string } {
 
 async function loadEditableProject(projectId: string) {
   const user = await requireUser();
-  const project = await db.project.findFirst({ where: { id: projectId, organizationId: user.organizationId } });
+  const project = await db.project.findFirst({ where: { id: projectId, ...visibleProjects(user) } });
   if (!project) throw new Error("Projeto não encontrado.");
   const access = await getProjectAccess(user, projectId);
   if (!access.canEdit) throw new Error("Só editores do projeto podem levar uma reunião para os documentos.");

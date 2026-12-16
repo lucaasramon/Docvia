@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db";
-import { appUrl, emailLayout, sendMail } from "./mail";
+import { appUrl, sendMail } from "./mail";
 import { notify } from "./notifications";
 import { formatDateTime, versionLabel } from "./utils";
 
@@ -89,18 +89,16 @@ export async function sendSignerEmail(params: {
     organizationId: params.organizationId,
     to: signer.email,
     subject: `${params.reminder ? "Lembrete: " : ""}${approving ? "Aprovação" : "Assinatura"} pendente — ${params.docName}`,
-    html: emailLayout({
-      title: approving ? "Seu pedido de aprovação chegou" : "Você tem um documento para assinar",
-      paragraphs: [
-        `Olá, ${signer.name}.`,
-        `${params.senderName} enviou o documento “${params.docName}” para você ${approving ? "aprovar" : "assinar"}.`,
-        ...(params.message ? [`Mensagem: “${params.message}”`] : []),
-        "Clique no botão para ler o documento e concluir. Não é preciso ter conta no Docvia.",
-      ],
-      button: { label: approving ? "Ler e aprovar" : "Ler e assinar", url },
-      footer: "Este link é pessoal. Não encaminhe este e-mail. Se não reconhece este pedido, ignore a mensagem.",
-    }),
-    text: `${params.senderName} enviou “${params.docName}” para você ${approving ? "aprovar" : "assinar"}: ${url}`,
+    eyebrow: params.reminder ? "Lembrete" : approving ? "Aprovação pendente" : "Assinatura pendente",
+    title: approving ? "Seu pedido de aprovação chegou" : "Você tem um documento para assinar",
+    paragraphs: [`Olá, ${signer.name}.`, `${params.senderName} pediu que você ${approving ? "aprove" : "assine"} o documento abaixo. Não é preciso ter conta na Docvia.`],
+    quote: params.message ? { text: params.message, author: params.senderName } : undefined,
+    details: [
+      { label: "Documento", value: params.docName },
+      { label: "Enviado por", value: params.senderName },
+    ],
+    button: { label: approving ? "Ler e aprovar" : "Ler e assinar", url },
+    footer: "Este link é pessoal. Não encaminhe este e-mail. Se não reconhece este pedido, ignore a mensagem.",
   });
 }
 
@@ -142,22 +140,24 @@ export async function advanceRequest(requestId: string, actorId: string | null) 
       organizationId: request.document.project.organizationId,
       to: s.email,
       subject: `Concluído: ${docName}`,
-      html: emailLayout({
-        title: "Documento assinado por todos",
-        paragraphs: [`Olá, ${s.name}.`, `Todas as aprovações e assinaturas de “${docName}” foram concluídas.`, "Baixe o documento com a página de assinaturas no botão abaixo."],
-        button: { label: "Baixar documento assinado", url: `${await signingUrl(s.token)}/pdf` },
-      }),
+      eyebrow: "Concluído",
+      tone: "success",
+      title: "Documento assinado por todos",
+      paragraphs: [`Olá, ${s.name}.`, "Todas as aprovações e assinaturas foram concluídas. Baixe o documento com a página de assinaturas no botão abaixo."],
+      details: [{ label: "Documento", value: docName }],
+      button: { label: "Baixar documento assinado", url: `${await signingUrl(s.token)}/pdf` },
     });
   }
   await sendMail({
     organizationId: request.document.project.organizationId,
     to: request.createdBy.email,
     subject: `Concluído: ${docName}`,
-    html: emailLayout({
-      title: "Documento assinado por todos",
-      paragraphs: [`Todas as aprovações e assinaturas de “${docName}” foram concluídas.`],
-      button: { label: "Ver assinaturas", url: `${await appUrl()}/documents/${request.document.id}/signatures` },
-    }),
+    eyebrow: "Concluído",
+    tone: "success",
+    title: "Documento assinado por todos",
+    paragraphs: ["Todas as aprovações e assinaturas do pedido que você enviou foram concluídas."],
+    details: [{ label: "Documento", value: docName }],
+    button: { label: "Ver assinaturas", url: `${await appUrl()}/documents/${request.document.id}/signatures` },
   });
 }
 
@@ -178,11 +178,13 @@ export async function notifyDeclined(requestId: string, signer: { name: string; 
     organizationId: request.document.project.organizationId,
     to: request.createdBy.email,
     subject: `Recusado: ${request.document.code} — ${request.document.title}`,
-    html: emailLayout({
-      title: `${signer.name} recusou o documento`,
-      paragraphs: [`Motivo: “${signer.declineReason ?? "não informado"}”`, "O pedido de assinatura foi encerrado. Ajuste o documento e envie um novo pedido."],
-      button: { label: "Ver pedido", url: `${await appUrl()}${link}` },
-    }),
+    eyebrow: "Recusado",
+    tone: "danger",
+    title: `${signer.name} recusou o documento`,
+    paragraphs: ["O pedido de assinatura foi encerrado. Ajuste o documento e envie um novo pedido."],
+    quote: { text: signer.declineReason ?? "Motivo não informado", author: signer.name },
+    details: [{ label: "Documento", value: `${request.document.code} — ${request.document.title}` }],
+    button: { label: "Ver pedido", url: `${await appUrl()}${link}` },
   });
 }
 

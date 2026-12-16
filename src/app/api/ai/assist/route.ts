@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { getProjectAccess } from "@/lib/permissions";
+import { getProjectAccess, visibleProjects } from "@/lib/permissions";
 import { AiError, assertAiAvailable, HTML_OUTPUT_RULES, streamText, WRITING_RULES } from "@/lib/ai";
 import { DOCUMENT_CATEGORIES, type DocumentCategory } from "@/lib/constants";
 import { AI_ACTIONS, type AiActionId, type AiActionSpec } from "@/lib/ai-actions";
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const { documentId, action, instruction, selection, documentText } = parsed.data;
   const spec: AiActionSpec = AI_ACTIONS[action];
 
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } }, include: { project: true } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: visibleProjects(user) }, include: { project: true } });
   if (!doc) return NextResponse.json({ error: "Documento não encontrado." }, { status: 404 });
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canEdit) return NextResponse.json({ error: "Você não pode editar este documento." }, { status: 403 });

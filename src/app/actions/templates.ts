@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { getProjectAccess } from "@/lib/permissions";
+import { getProjectAccess, visibleProjects } from "@/lib/permissions";
 import { getLatestVersion } from "@/lib/documents";
 import { canDeleteTemplate } from "@/lib/template-library";
 import type { ActionResult } from "./types";
@@ -23,7 +23,7 @@ export async function saveAsTemplate(input: z.infer<typeof saveSchema>): Promise
   const parsed = saveSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { documentId, name, description, scope } = parsed.data;
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: visibleProjects(user) } });
   if (!doc) return { ok: false, error: "Documento não encontrado." };
   if (doc.kind !== "EDITOR") return { ok: false, error: "Só documentos escritos no sistema viram modelo." };
   const access = await getProjectAccess(user, doc.projectId);

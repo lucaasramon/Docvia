@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { featureBlock } from "@/lib/plan";
 import { audit } from "@/lib/audit";
-import { getProjectAccess } from "@/lib/permissions";
+import { getProjectAccess, visibleProjects } from "@/lib/permissions";
 import { getActiveShareLinks, newShareToken, SHARE_EXPIRY_OPTIONS, type ShareLinkItem } from "@/lib/share";
 import { versionLabel } from "@/lib/utils";
 import type { ActionResult } from "./types";
@@ -38,7 +38,7 @@ export async function createShareLink(input: {
   const { documentId, expiresInDays, pinVersionId, allowDownload, allowQuestions = true } = parsed.data;
   if (!SHARE_EXPIRY_OPTIONS.includes(expiresInDays)) return { ok: false, error: "Prazo inválido." };
 
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: visibleProjects(user) } });
   if (!doc) return { ok: false, error: "Documento não encontrado." };
   const blockedByPlan = await featureBlock(user.organizationId, "publicLinks");
   if (blockedByPlan) return { ok: false, error: blockedByPlan };

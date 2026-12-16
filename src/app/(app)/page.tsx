@@ -10,6 +10,7 @@ import { NewProjectDialog } from "@/components/new-project-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { timeAgo, versionLabel } from "@/lib/utils";
 import { pendingChangesForApprover } from "@/lib/change-requests";
+import { visibleProjects } from "@/lib/permissions";
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -24,7 +25,7 @@ export default async function DashboardPage() {
     db.document.count({ where: { projectId: { in: myProjectIds }, deletedAt: null } }),
     db.documentVersion.count({ where: { createdById: user.id } }),
     db.document.findMany({
-      where: { status: "EM_REVISAO", deletedAt: null, project: { organizationId: user.organizationId }, ...(ownerProjectIds ? { projectId: { in: ownerProjectIds } } : {}) },
+      where: { status: "EM_REVISAO", deletedAt: null, project: visibleProjects(user), ...(ownerProjectIds ? { projectId: { in: ownerProjectIds } } : {}) },
       include: { project: { select: { name: true } } },
       orderBy: { updatedAt: "desc" },
       take: 6,
@@ -43,7 +44,7 @@ export default async function DashboardPage() {
     }),
     pendingChangesForApprover(user),
     db.changeRequest.findMany({
-      where: { createdById: user.id, status: "PENDENTE", document: { deletedAt: null } },
+      where: { createdById: user.id, status: "PENDENTE", document: { deletedAt: null, project: visibleProjects(user) } },
       include: { document: { select: { id: true, code: true, title: true } } },
       orderBy: { createdAt: "desc" },
       take: 5,

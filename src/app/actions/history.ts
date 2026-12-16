@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { traceParagraph } from "@/lib/paragraph-history";
 import { versionLabel } from "@/lib/utils";
 import type { ActionResult } from "./types";
+import { visibleProjects } from "@/lib/permissions";
 
 export type ParagraphHistoryEntry = {
   versionId: string;
@@ -26,7 +27,7 @@ export async function getParagraphHistory(input: { documentId: string; text: str
   const user = await requireUser();
   const parsed = z.object({ documentId: z.string().min(1), text: z.string().trim().min(1).max(20_000) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: "Parágrafo inválido." };
-  const doc = await db.document.findFirst({ where: { id: parsed.data.documentId, deletedAt: null, project: { organizationId: user.organizationId } }, select: { id: true } });
+  const doc = await db.document.findFirst({ where: { id: parsed.data.documentId, deletedAt: null, project: visibleProjects(user) }, select: { id: true } });
   if (!doc) return { ok: false, error: "Documento não encontrado." };
 
   const versions = await db.documentVersion.findMany({

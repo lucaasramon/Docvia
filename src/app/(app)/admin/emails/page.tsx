@@ -13,11 +13,11 @@ export const metadata: Metadata = { title: "E-mails enviados" };
 
 const STATUS = {
   ENVIADO: { label: "Enviado", className: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
-  NAO_CONFIGURADO: { label: "Não saiu (SMTP não configurado)", className: "bg-amber-50 text-amber-800 ring-amber-200" },
+  NAO_CONFIGURADO: { label: "Não saiu (envio não configurado)", className: "bg-amber-50 text-amber-800 ring-amber-200" },
   FALHOU: { label: "Falhou", className: "bg-rose-50 text-rose-700 ring-rose-200" },
 } as const;
 
-/** Últimos e-mails do sistema (administradores). Sem SMTP, é aqui que dá para ver o que seria enviado. */
+/** Últimos e-mails do sistema (administradores). Sem o Resend configurado, é aqui que dá para ver o que seria enviado. */
 export default async function EmailsPage() {
   const user = await requireUser();
   if (user.role !== "ADMIN") notFound();
@@ -26,7 +26,7 @@ export default async function EmailsPage() {
     <>
       <PageHeader
         title="E-mails enviados"
-        description={isMailConfigured() ? "Os 100 e-mails mais recentes enviados pelo sistema." : "O SMTP não está configurado: os e-mails não saem, mas ficam registrados aqui (configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS e MAIL_FROM no .env)."}
+        description={isMailConfigured() ? "Os 100 e-mails mais recentes enviados pelo sistema." : "O envio não está configurado: os e-mails não saem, mas ficam registrados aqui (configure RESEND_API_KEY e EMAIL_FROM no .env)."}
       />
       {emails.length === 0 ? (
         <Card>

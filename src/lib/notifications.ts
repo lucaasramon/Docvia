@@ -13,7 +13,19 @@ type NewNotification = {
 export async function notify(userIds: Iterable<string | null | undefined>, actorId: string | null, n: NewNotification) {
   const ids = [...new Set([...userIds].filter((id): id is string => !!id && id !== actorId))];
   if (!ids.length) return;
-  const active = await db.user.findMany({ where: { id: { in: ids }, active: true }, select: { id: true } });
+  // Avisos levam título e trechos do documento: em projeto restrito, só membros e administradores recebem.
+  const documentId = n.link.match(/^\/documents\/([^/?#]+)/)?.[1];
+  const restricted = documentId
+    ? await db.document.findFirst({ where: { id: documentId, project: { restricted: true } }, select: { projectId: true } })
+    : null;
+  const active = await db.user.findMany({
+    where: {
+      id: { in: ids },
+      active: true,
+      ...(restricted ? { OR: [{ role: "ADMIN" }, { memberships: { some: { projectId: restricted.projectId } } }] } : {}),
+    },
+    select: { id: true },
+  });
   if (!active.length) return;
   await db.notification.createMany({
     data: active.map((u) => ({ userId: u.id, actorId, type: n.type, title: n.title, body: n.body?.slice(0, 280) ?? null, link: n.link })),

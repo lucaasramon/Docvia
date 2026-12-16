@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { AiError, assertAiAvailable, streamText, WRITING_RULES } from "@/lib/ai";
 import { DOCUMENT_CATEGORIES, DOCUMENT_STATUS, type DocumentCategory } from "@/lib/constants";
+import { visibleProjects } from "@/lib/permissions";
 
 const bodySchema = z.object({
   projectId: z.string().min(1),
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Pedido inválido." }, { status: 400 });
   const { projectId, documentId, question, history } = parsed.data;
 
-  const project = await db.project.findFirst({ where: { id: projectId, organizationId: user.organizationId } });
+  const project = await db.project.findFirst({ where: { id: projectId, ...visibleProjects(user) } });
   if (!project) return NextResponse.json({ error: "Projeto não encontrado." }, { status: 404 });
 
   try {

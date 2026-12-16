@@ -92,6 +92,7 @@ model Project {
   name        String
   description String?
   status      String   @default("ATIVO") // ATIVO | ARQUIVADO
+  restricted  Boolean  @default(false) // true = só membros e administradores enxergam
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

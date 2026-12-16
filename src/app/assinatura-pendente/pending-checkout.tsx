@@ -4,12 +4,13 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { goToCheckout } from "@/app/actions/billing";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/form";
+import { Input, Select } from "@/components/ui/form";
 import { PLANS } from "@/lib/plans";
 
 export function PendingCheckout({ initialPlan, initialCycle }: { initialPlan: "ESSENCIAL" | "PROFISSIONAL"; initialCycle: "MENSAL" | "ANUAL" }) {
   const [plan, setPlan] = useState(initialPlan);
   const [cycle, setCycle] = useState(initialCycle);
+  const [payerEmail, setPayerEmail] = useState("");
   const [pending, start] = useTransition();
   return (
     <div className="flex flex-col items-center gap-3">
@@ -23,12 +24,20 @@ export function PendingCheckout({ initialPlan, initialCycle }: { initialPlan: "E
           <option value="ANUAL">Anual</option>
         </Select>
       </div>
+      <Input
+        type="email"
+        aria-label="E-mail da conta do Mercado Pago"
+        placeholder="E-mail da conta do Mercado Pago (se for outro)"
+        value={payerEmail}
+        onChange={(e) => setPayerEmail(e.target.value)}
+        className="w-80"
+      />
       <Button
         size="lg"
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const r = await goToCheckout(plan, cycle);
+            const r = await goToCheckout(plan, cycle, payerEmail);
             if (r && !r.ok) toast.error(r.error);
           })
         }

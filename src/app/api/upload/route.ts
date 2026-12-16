@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { getProjectAccess } from "@/lib/permissions";
+import { getProjectAccess, visibleProjects } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
 import { checksumOf, saveFile } from "@/lib/storage";
 import { bumpVersion, getLatestVersion, normalizeTags, withUniqueCode } from "@/lib/documents";
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
 
   const parsed = newVersionSchema.safeParse(fields);
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
-  const doc = await db.document.findFirst({ where: { id: parsed.data.documentId, deletedAt: null, project: { organizationId: user.organizationId } } });
+  const doc = await db.document.findFirst({ where: { id: parsed.data.documentId, deletedAt: null, project: visibleProjects(user) } });
   if (!doc) return NextResponse.json({ error: "Documento não encontrado." }, { status: 404 });
   if (doc.kind !== "ARQUIVO") return NextResponse.json({ error: "Documento não é do tipo arquivo." }, { status: 400 });
   const access = await getProjectAccess(user, doc.projectId);

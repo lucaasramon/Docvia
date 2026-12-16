@@ -6,14 +6,23 @@ import { getCurrentUser } from "@/lib/auth";
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  // Quem saiu de um projeto restrito (ou nunca foi membro) não vê os avisos dos documentos dele.
+  const hidden =
+    user.role === "ADMIN"
+      ? []
+      : await db.document.findMany({
+          where: { project: { organizationId: user.organizationId, restricted: true, members: { none: { userId: user.id } } } },
+          select: { id: true },
+        });
+  const where = { userId: user.id, NOT: hidden.map((d) => ({ link: { startsWith: `/documents/${d.id}` } })) };
   const [items, unread] = await Promise.all([
     db.notification.findMany({
-      where: { userId: user.id },
+      where,
       orderBy: { createdAt: "desc" },
       take: 20,
       include: { actor: { select: { name: true } } },
     }),
-    db.notification.count({ where: { userId: user.id, read: false } }),
+    db.notification.count({ where: { ...where, read: false } }),
   ]);
   return NextResponse.json(
     {

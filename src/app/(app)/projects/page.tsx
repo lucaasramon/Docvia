@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { FolderKanban, Users, FileText } from "lucide-react";
+import { FolderKanban, Users, FileText, Lock } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Card } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import { FavoriteButton } from "@/components/favorite-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PROJECT_ROLES, type ProjectRole } from "@/lib/constants";
 import { cn, timeAgo } from "@/lib/utils";
+import { visibleProjects } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Projetos" };
 
@@ -21,7 +22,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
 
   const projects = await db.project.findMany({
     where: {
-      organizationId: user.organizationId,
+      ...visibleProjects(user),
       status: filter === "archived" ? "ARQUIVADO" : "ATIVO",
       ...(filter === "mine" ? { members: { some: { userId: user.id } } } : {}),
       ...(q ? { OR: [{ name: { contains: q } }, { code: { contains: q } }, { description: { contains: q } }] } : {}),
@@ -80,7 +81,10 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
             <Link key={p.id} href={`/projects/${p.id}`}>
               <Card className="flex h-full flex-col p-5 transition hover:shadow-md hover:ring-brand-200">
                 <div className="mb-2 flex items-start justify-between gap-2">
-                  <span className="font-mono text-xs text-slate-400">{p.code}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="font-mono text-xs text-slate-400">{p.code}</span>
+                    {p.restricted && <Badge><Lock className="h-3 w-3" /> Restrito</Badge>}
+                  </span>
                   <FavoriteButton projectId={p.id} isFavorite={p.favorites.length > 0} />
                 </div>
                 <h3 className="font-semibold text-slate-900">{p.name}</h3>

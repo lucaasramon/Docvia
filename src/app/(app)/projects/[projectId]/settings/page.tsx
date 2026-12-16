@@ -12,7 +12,7 @@ export default async function ProjectSettingsPage({ params }: PageProps<"/projec
     <div className="grid gap-6 lg:grid-cols-3">
       <Card className="lg:col-span-2">
         <CardHeader title="Informações do projeto" />
-        <ProjectSettingsForm projectId={project.id} name={project.name} description={project.description ?? ""} />
+        <ProjectSettingsForm projectId={project.id} name={project.name} description={project.description ?? ""} restricted={project.restricted} />
       </Card>
       <div className="space-y-6">
         <Card className="p-5 text-sm">

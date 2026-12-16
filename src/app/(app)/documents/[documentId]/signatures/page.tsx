@@ -67,7 +67,7 @@ export default async function DocumentSignaturesPage({ params }: PageProps<"/doc
         <div className="mb-4 flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">
           <MailWarning className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            O envio de e-mail ainda não está configurado neste servidor (SMTP). Os pedidos funcionam normalmente, mas os e-mails não saem: use <strong>Copiar link</strong> ao lado de cada pessoa e envie você mesmo.
+            O envio de e-mail ainda não está configurado neste servidor (Resend). Os pedidos funcionam normalmente, mas os e-mails não saem: use <strong>Copiar link</strong> ao lado de cada pessoa e envie você mesmo.
           </span>
         </div>
       )}

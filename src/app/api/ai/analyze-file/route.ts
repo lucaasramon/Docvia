@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { getProjectAccess } from "@/lib/permissions";
+import { getProjectAccess, visibleProjects } from "@/lib/permissions";
 import { AiError, assertAiAvailable, generateStructured, toAiError, WRITING_RULES } from "@/lib/ai";
 import { DOCUMENT_CATEGORIES, type DocumentCategory } from "@/lib/constants";
 import type { FileAnalysis, FileAnalysisChange } from "@/lib/file-analysis";
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   if (!(file instanceof File) || !documentId) return NextResponse.json({ error: "Envie um arquivo." }, { status: 400 });
   if (file.size > MAX_ANALYSIS_FILE_BYTES) return NextResponse.json({ error: "Arquivo grande demais (máximo de 20 MB)." }, { status: 413 });
 
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } }, include: { project: true } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: visibleProjects(user) }, include: { project: true } });
   if (!doc) return NextResponse.json({ error: "Documento não encontrado." }, { status: 404 });
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canEdit) return NextResponse.json({ error: "Você não pode editar este documento." }, { status: 403 });

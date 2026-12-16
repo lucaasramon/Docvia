@@ -21,30 +21,39 @@ export function priceOf(plan: PayablePlan, cycle: Cycle) {
   return cycle === "ANUAL" ? price.yearly : price.monthly;
 }
 
+/**
+ * Para onde o Mercado Pago devolve a pessoa. Ele só aceita https público (localhost é recusado).
+ * Em desenvolvimento usa um endereço provisório: depois de pagar, a pessoa abre /contratar/retorno
+ * no próprio computador, que confere o pagamento direto na API.
+ */
+async function paymentReturnUrl() {
+  const url = `${await appUrl()}/contratar/retorno`;
+  if (url.startsWith("https://")) return url;
+  if (process.env.NODE_ENV !== "production") return "https://www.mercadopago.com.br";
+  throw new Error("Defina APP_URL com o endereço https do sistema para aceitar pagamentos.");
+}
+
 /** Cria a assinatura no Mercado Pago e devolve o link de pagamento. */
 export async function startCheckout(params: { organizationId: string; plan: PayablePlan; cycle: Cycle; payerEmail: string }) {
   const amount = priceOf(params.plan, params.cycle);
-  const backUrl = `${await appUrl()}/contratar/retorno`;
-  // O Mercado Pago só aceita https público na volta do pagamento (localhost é recusado).
-  if (!backUrl.startsWith("https://")) {
-    throw new Error(
-      "O Mercado Pago só aceita endereço https na volta do pagamento. Para testar no computador, abra um túnel (ex.: ngrok) e defina APP_URL com o endereço https dele no .env.",
-    );
-  }
+  // Só em desenvolvimento: com um vendedor de teste, o Mercado Pago exige um comprador de teste.
+  const testPayer = process.env.NODE_ENV !== "production" ? process.env.MERCADOPAGO_TEST_PAYER_EMAIL?.trim() : undefined;
+  const payerEmail = testPayer || params.payerEmail;
+  const backUrl = await paymentReturnUrl();
   const sub = await db.subscription.create({
     data: {
       organizationId: params.organizationId,
       plan: params.plan,
       cycle: params.cycle,
       amountCents: Math.round(amount * 100),
-      payerEmail: params.payerEmail,
+      payerEmail,
     },
   });
   try {
     const preapproval = await createPreapproval({
       reason: `Docvia ${PLANS[params.plan].label} (${CYCLE_LABELS[params.cycle].toLowerCase()})`,
       externalReference: sub.id,
-      payerEmail: params.payerEmail,
+      payerEmail,
       amount,
       cycle: params.cycle,
       backUrl,

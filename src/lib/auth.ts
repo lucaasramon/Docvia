@@ -66,7 +66,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
 export async function requireUser() {
   const session = await getSessionUser();
-  if (!session) redirect("/login");
+  if (!session) redirect("/api/auth/expired");
   if (session.locked) redirect("/assinatura-pendente");
   return session.user;
 }

@@ -3,6 +3,7 @@ import { db } from "./db";
 import { audit } from "./audit";
 import { notify } from "./notifications";
 import type { CurrentUser } from "./auth";
+import { visibleProjects } from "@/lib/permissions";
 
 /**
  * Fluxo de aprovação de alterações:
@@ -91,7 +92,7 @@ export async function submitChangeRequest(params: {
 export async function pendingChangesForApprover(user: CurrentUser, take = 6) {
   const where =
     user.role === "ADMIN"
-      ? { status: "PENDENTE", document: { deletedAt: null, project: { organizationId: user.organizationId } } }
+      ? { status: "PENDENTE", document: { deletedAt: null, project: visibleProjects(user) } }
       : {
           status: "PENDENTE",
           document: { deletedAt: null, project: { members: { some: { userId: user.id, role: "OWNER" } } } },

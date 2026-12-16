@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { featureBlock, limitBlock } from "@/lib/plan";
 import { audit } from "@/lib/audit";
-import { getProjectAccess } from "@/lib/permissions";
+import { getProjectAccess, visibleProjects } from "@/lib/permissions";
 import { getLatestVersion } from "@/lib/documents";
 import { activateStage, advanceRequest, contentHashOf, newSignerToken, notifyDeclined, sendSignerEmail, signingUrl } from "@/lib/signatures";
 import { checkRateLimit, registerHit } from "@/lib/rate-limit";
@@ -43,7 +43,7 @@ export async function createSignatureRequest(input: z.infer<typeof createSchema>
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { documentId, message, stages } = parsed.data;
 
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: visibleProjects(user) } });
   if (!doc) return { ok: false, error: "Documento não encontrado." };
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canEdit) return { ok: false, error: "Só editores e responsáveis do projeto enviam documentos para assinatura." };

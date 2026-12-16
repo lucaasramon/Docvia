@@ -14,6 +14,14 @@ import type { ActionResult } from "./types";
 const planSchema = z.enum(["ESSENCIAL", "PROFISSIONAL"]);
 const cycleSchema = z.enum(["MENSAL", "ANUAL"]);
 
+/** E-mail da conta do Mercado Pago; em branco = o mesmo do cadastro. */
+const payerEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.union([z.literal(""), z.string().email("E-mail do Mercado Pago inválido.")]))
+  .optional();
+
 const signUpSchema = z.object({
   company: z.string().trim().min(2, "Informe o nome da empresa.").max(120),
   name: z.string().trim().min(3, "Informe seu nome completo.").max(120),
@@ -26,7 +34,12 @@ const signUpSchema = z.object({
 export type SignUpState = { error: string; values: { company: string; name: string; email: string } } | null;
 
 function friendlyError(e: unknown) {
-  if (e instanceof MercadoPagoError) return e.message;
+  if (e instanceof MercadoPagoError) {
+    if (/real or test users|different site|same user/i.test(e.message)) {
+      return "O Mercado Pago recusou o e-mail do pagador. Informe o e-mail da conta do Mercado Pago que vai pagar (em testes, o de um usuário comprador de teste).";
+    }
+    return e.message;
+  }
   return (e as Error).message || "Não foi possível iniciar o pagamento.";
 }
 
@@ -44,7 +57,8 @@ export async function signUpAndCheckout(_prev: SignUpState, formData: FormData):
   const h = await headers();
   const ip = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim();
   const key = `signup:${ip}`;
-  if (!checkRateLimit(key, 5).allowed) return { error: "Muitas tentativas. Tente de novo mais tarde.", values };
+  // Em desenvolvimento não limita, para não travar os testes de cadastro.
+  if (process.env.NODE_ENV === "production" && !checkRateLimit(key, 5).allowed) return { error: "Muitas tentativas. Tente de novo mais tarde.", values };
   registerHit(key, 60 * 60 * 1000);
 
   const { company, name, email, password, plan, cycle } = parsed.data;
@@ -78,20 +92,25 @@ async function requireOrgAdmin() {
 }
 
 /** Leva (de novo) ao pagamento: usado na tela de assinatura pendente e na troca de plano. */
-export async function goToCheckout(plan: string, cycle: string): Promise<ActionResult> {
+export async function goToCheckout(plan: string, cycle: string, payerEmail?: string): Promise<ActionResult> {
   let url: string;
   try {
     const admin = await requireOrgAdmin();
     const p = planSchema.parse(plan) as PayablePlan;
     const c = cycleSchema.parse(cycle) as Cycle;
+    const typed = payerEmailSchema.safeParse(payerEmail);
+    if (!typed.success) return { ok: false, error: "E-mail do Mercado Pago inválido." };
     const org = await db.organization.findUniqueOrThrow({ where: { id: admin.organizationId }, select: { billingMode: true } });
     if (org.billingMode !== "ASSINATURA") return { ok: false, error: "Esta organização não paga pelo sistema. Fale com a Docvia para mudar de plano." };
-    // Reaproveita um link ainda não pago do mesmo plano e ciclo.
+    // Sem um e-mail informado agora, usa o da última assinatura (ou o do administrador).
+    const last = await db.subscription.findFirst({ where: { organizationId: admin.organizationId }, orderBy: { createdAt: "desc" }, select: { payerEmail: true } });
+    const payer = typed.data || last?.payerEmail || admin.email;
+    // Reaproveita um link ainda não pago do mesmo plano, ciclo e pagador.
     const reusable = await db.subscription.findFirst({
-      where: { organizationId: admin.organizationId, status: "PENDENTE", plan: p, cycle: c, checkoutUrl: { not: null } },
+      where: { organizationId: admin.organizationId, status: "PENDENTE", plan: p, cycle: c, payerEmail: payer, checkoutUrl: { not: null } },
       orderBy: { createdAt: "desc" },
     });
-    url = reusable?.checkoutUrl ?? (await startCheckout({ organizationId: admin.organizationId, plan: p, cycle: c, payerEmail: admin.email }));
+    url = reusable?.checkoutUrl ?? (await startCheckout({ organizationId: admin.organizationId, plan: p, cycle: c, payerEmail: payer }));
   } catch (e) {
     return { ok: false, error: friendlyError(e) };
   }

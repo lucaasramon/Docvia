@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { createProject } from "@/app/actions/projects";
 import { Button } from "./ui/button";
 import { Dialog } from "./ui/dialog";
+import { RestrictedField } from "./restricted-field";
 import { Field, FormError, Input, Textarea } from "./ui/form";
 
 export function NewProjectDialog() {
@@ -23,6 +24,7 @@ export function NewProjectDialog() {
           <Field label="Descrição" htmlFor="description">
             <Textarea id="description" name="description" placeholder="Objetivo, área responsável, links úteis..." />
           </Field>
+          <RestrictedField />
           <FormError message={state && !state.ok ? state.error : undefined} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setOpen(false)}>

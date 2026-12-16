@@ -3,7 +3,7 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { db } from "./db";
 import { requireUser } from "./auth";
-import { getProjectAccess } from "./permissions";
+import { getProjectAccess, visibleProjects } from "./permissions";
 
 /** Carrega projeto + acesso do usuário atual (memoizado por requisição). */
 export const getProjectContext = cache(async (projectId: string) => {
@@ -17,6 +17,7 @@ export const getProjectContext = cache(async (projectId: string) => {
   });
   if (!project || project.organizationId !== user.organizationId) notFound();
   const access = await getProjectAccess(user, projectId);
+  if (!access.canView) notFound();
   return { user, project, access };
 });
 
@@ -24,7 +25,7 @@ export const getProjectContext = cache(async (projectId: string) => {
 export const getDocumentContext = cache(async (documentId: string) => {
   const user = await requireUser();
   const document = await db.document.findFirst({
-    where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } },
+    where: { id: documentId, deletedAt: null, project: visibleProjects(user) },
     include: {
       project: { select: { id: true, name: true, code: true, status: true } },
       createdBy: { select: { name: true } },

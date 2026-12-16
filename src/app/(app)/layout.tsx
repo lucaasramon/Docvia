@@ -3,12 +3,13 @@ import { db } from "@/lib/db";
 import { Sidebar } from "@/components/sidebar";
 import { Topbar } from "@/components/topbar";
 import { BackgroundJobsWatcher } from "@/components/background-jobs-watcher";
+import { visibleProjects } from "@/lib/permissions";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const [favorites, memberships] = await Promise.all([
     db.favorite.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, project: visibleProjects(user) },
       include: { project: { select: { id: true, name: true, code: true } } },
       orderBy: { createdAt: "asc" },
     }),

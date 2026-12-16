@@ -5,7 +5,7 @@ import { diffLines } from "diff";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { getProjectAccess } from "@/lib/permissions";
+import { getProjectAccess, visibleProjects } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
 import { sanitizeDocumentHtml, htmlToText } from "@/lib/html";
 import { assertAiAvailable, generateStructured, stripCodeFences, toAiError, WRITING_RULES } from "@/lib/ai";
@@ -15,7 +15,7 @@ import type { InlineComment } from "./documents";
 
 async function loadEditableDoc(documentId: string) {
   const user = await requireUser();
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } }, include: { project: true } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: visibleProjects(user) }, include: { project: true } });
   if (!doc) throw new Error("Documento não encontrado.");
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canEdit) throw new Error("Você não pode editar este documento.");
@@ -85,7 +85,7 @@ const changesSchema = z.object({
 export async function summarizeChangesSince(input: { documentId: string; fromVersionId: string }): Promise<ActionResult<z.infer<typeof changesSchema>>> {
   try {
     const user = await requireUser();
-    const doc = await db.document.findFirst({ where: { id: input.documentId, deletedAt: null, project: { organizationId: user.organizationId } } });
+    const doc = await db.document.findFirst({ where: { id: input.documentId, deletedAt: null, project: visibleProjects(user) } });
     if (!doc) return { ok: false, error: "Documento não encontrado." };
     const [from, to] = await Promise.all([
       db.documentVersion.findFirst({ where: { id: input.fromVersionId, documentId: doc.id } }),

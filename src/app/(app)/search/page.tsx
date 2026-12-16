@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/empty-state";
+import { visibleProjects } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Buscar" };
 
@@ -32,12 +33,12 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
   const [projects, documents] = hasFilters
     ? await Promise.all([
         q
-          ? db.project.findMany({ where: { organizationId: user.organizationId, OR: [{ name: { contains: q } }, { code: { contains: q } }, { description: { contains: q } }] }, take: 6 })
+          ? db.project.findMany({ where: { ...visibleProjects(user), OR: [{ name: { contains: q } }, { code: { contains: q } }, { description: { contains: q } }] }, take: 6 })
           : Promise.resolve([]),
         db.document.findMany({
           where: {
             deletedAt: null,
-            project: { organizationId: user.organizationId },
+            project: visibleProjects(user),
             ...(sp.status ? { status: sp.status } : {}),
             ...(sp.category ? { category: sp.category } : {}),
             ...(q

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { getProjectAccess } from "@/lib/permissions";
+import { getProjectAccess, visibleProjects } from "@/lib/permissions";
 import { getLatestVersion } from "@/lib/documents";
 import { AiError, assertAiAvailable } from "@/lib/ai";
 import { BPMN_ACTIVE, runBpmnJob } from "@/lib/bpmn-job";
@@ -19,7 +19,7 @@ import type { ActionResult } from "./types";
  */
 export async function startBpmnGeneration(documentId: string): Promise<ActionResult<{ diagramId: string }>> {
   const user = await requireUser();
-  const doc = await db.document.findFirst({ where: { id: String(documentId), deletedAt: null, project: { organizationId: user.organizationId } } });
+  const doc = await db.document.findFirst({ where: { id: String(documentId), deletedAt: null, project: visibleProjects(user) } });
   if (!doc) return { ok: false, error: "Documento não encontrado." };
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canEdit) return { ok: false, error: "Só editores e responsáveis do projeto geram o desenho BPMN." };

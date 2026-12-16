@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LockKeyhole } from "lucide-react";
 import { getSessionUser } from "@/lib/auth";
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "Assinatura pendente" };
 
 export default async function PendingSubscriptionPage({ searchParams }: PageProps<"/assinatura-pendente">) {
   const session = await getSessionUser();
-  if (!session) redirect("/login");
+  if (!session) redirect("/api/auth/expired");
   if (!session.locked) redirect("/");
   const { erro } = (await searchParams) as { erro?: string };
   const billing = await getBillingState(session.user.organizationId);
@@ -34,6 +35,11 @@ export default async function PendingSubscriptionPage({ searchParams }: PageProp
         <PendingCheckout initialPlan={billing.subscription?.plan === "ESSENCIAL" ? "ESSENCIAL" : "PROFISSIONAL"} initialCycle={billing.subscription?.cycle === "ANUAL" ? "ANUAL" : "MENSAL"} />
       ) : (
         <p className="max-w-md text-sm text-slate-500">Peça a um administrador da sua empresa para concluir o pagamento.</p>
+      )}
+      {billing.pendingChange && (
+        <Link href="/contratar/retorno" className="text-sm font-medium text-brand-700 underline">
+          Já paguei: conferir pagamento
+        </Link>
       )}
       <form action={logout}>
         <Button type="submit" variant="ghost" size="sm">

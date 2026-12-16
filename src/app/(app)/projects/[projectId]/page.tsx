@@ -11,11 +11,12 @@ import { isLockActive } from "@/lib/documents";
 import { getPlanFlags } from "@/lib/plan";
 import { AskAiButton } from "@/components/ask-ai";
 import { MeetingImport } from "@/components/meeting-import";
+import { visibleProjects } from "@/lib/permissions";
 
 export async function generateMetadata({ params }: PageProps<"/projects/[projectId]">): Promise<Metadata> {
   const { projectId } = await params;
   const viewer = await getCurrentUser();
-  const p = viewer ? await db.project.findFirst({ where: { id: projectId, organizationId: viewer.organizationId }, select: { name: true } }) : null;
+  const p = viewer ? await db.project.findFirst({ where: { id: projectId, ...visibleProjects(viewer) }, select: { name: true } }) : null;
   return { title: p?.name ?? "Projeto" };
 }
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { parseExportFormat, versionExportResponse } from "@/lib/downloads";
+import { visibleProjects } from "@/lib/permissions";
 
 /**
  * Exporta uma versão de documento editável em PDF ou Word (.docx).
@@ -16,7 +17,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/documents/[d
   const format = parseExportFormat(params.get("format"));
   if (!format) return NextResponse.json({ error: "Formato inválido. Use pdf ou docx." }, { status: 400 });
 
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } }, include: { project: true } });
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: visibleProjects(user) }, include: { project: true } });
   if (!doc) return NextResponse.json({ error: "Documento não encontrado." }, { status: 404 });
   const version = await db.documentVersion.findFirst({
     where: { documentId, ...(versionId ? { id: versionId } : {}) },

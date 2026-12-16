@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requireUser, type CurrentUser } from "@/lib/auth";
 import { featureBlock, hasFeature } from "@/lib/plan";
 import { audit } from "@/lib/audit";
-import { assertCanEdit, getProjectAccess } from "@/lib/permissions";
+import { assertCanEdit, getProjectAccess, visibleProjects } from "@/lib/permissions";
 import { sanitizeDocumentHtml, htmlToText } from "@/lib/html";
 import { DOCUMENT_CATEGORIES, DOCUMENT_STATUS, LOCK_TIMEOUT_MS } from "@/lib/constants";
 import { templateHtml } from "@/lib/template-library";
@@ -21,8 +21,8 @@ import type { ActionResult } from "./types";
 const categoryKeys = Object.keys(DOCUMENT_CATEGORIES) as [string, ...string[]];
 const statusKeys = Object.keys(DOCUMENT_STATUS) as [string, ...string[]];
 
-async function loadDocument(documentId: string, organizationId: string) {
-  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: { organizationId } } });
+async function loadDocument(documentId: string, user: CurrentUser) {
+  const doc = await db.document.findFirst({ where: { id: documentId, deletedAt: null, project: visibleProjects(user) } });
   if (!doc) throw new Error("Documento não encontrado.");
   return doc;
 }
@@ -110,7 +110,7 @@ export async function updateDocumentMeta(
   const parsed = metaSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   try {
-    const doc = await loadDocument(documentId, user.organizationId);
+    const doc = await loadDocument(documentId, user);
     await assertCanEdit(user, doc.projectId);
     await db.document.update({
       where: { id: documentId },
@@ -143,7 +143,7 @@ export async function changeDocumentStatus(documentId: string, status: string): 
   const user = await requireUser();
   try {
     z.enum(statusKeys).parse(status);
-    const doc = await loadDocument(documentId, user.organizationId);
+    const doc = await loadDocument(documentId, user);
     const blockedByPlan = await featureBlock(user.organizationId, "approval");
     if (blockedByPlan) return { ok: false, error: blockedByPlan };
     const access = await getProjectAccess(user, doc.projectId);
@@ -170,7 +170,7 @@ export async function changeDocumentStatus(documentId: string, status: string): 
 
 export async function deleteDocument(documentId: string): Promise<ActionResult> {
   const user = await requireUser();
-  const doc = await loadDocument(documentId, user.organizationId);
+  const doc = await loadDocument(documentId, user);
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canManage) return { ok: false, error: "Apenas o responsável pelo projeto pode excluir documentos." };
   // Exclusão lógica: o histórico permanece no banco para auditoria.
@@ -216,7 +216,7 @@ export async function saveDocumentVersion(
   const { documentId, baseVersionId, html, changeSummary, bump } = parsed.data;
 
   try {
-    const doc = await loadDocument(documentId, user.organizationId);
+    const doc = await loadDocument(documentId, user);
     if (doc.kind !== "EDITOR") return { ok: false, error: "Este documento é um arquivo; envie uma nova versão por upload." };
     const access = await assertCanEdit(user, doc.projectId);
 
@@ -375,7 +375,7 @@ export async function acquireLock(
 ): Promise<ActionResult<{ lockedBy?: string; lockedAt?: string }>> {
   const user = await requireUser();
   const doc = await db.document.findFirst({
-    where: { id: documentId, deletedAt: null, project: { organizationId: user.organizationId } },
+    where: { id: documentId, deletedAt: null, project: visibleProjects(user) },
     include: { lockedBy: { select: { name: true } } },
   });
   if (!doc) return { ok: false, error: "Documento não encontrado." };
@@ -404,7 +404,7 @@ export async function releaseLock(documentId: string): Promise<ActionResult> {
 /** Responsável pelo projeto pode liberar um bloqueio esquecido. */
 export async function forceUnlock(documentId: string): Promise<ActionResult> {
   const user = await requireUser();
-  const doc = await loadDocument(documentId, user.organizationId);
+  const doc = await loadDocument(documentId, user);
   const access = await getProjectAccess(user, doc.projectId);
   if (!access.canManage) return { ok: false, error: "Apenas o responsável pelo projeto pode liberar o bloqueio." };
   await db.document.update({ where: { id: documentId }, data: { lockedById: null, lockedAt: null } });
@@ -425,8 +425,9 @@ export async function addComment(
     .object({ body: z.string().trim().min(1, "Escreva um comentário.").max(4000), versionId: z.string().optional() })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const doc = await loadDocument(documentId, user.organizationId);
-  // Qualquer colaborador com acesso de leitura pode comentar (revisão aberta).
+  // Pode comentar quem consegue ver o projeto; numa aba antiga o acesso pode já ter sido retirado.
+  const doc = await loadDocument(documentId, user).catch(() => null);
+  if (!doc) return { ok: false, error: "Documento não encontrado." };
   const comment = await db.comment.create({
     data: { documentId, authorId: user.id, body: parsed.data.body, versionId: parsed.data.versionId || null },
   });
@@ -486,7 +487,8 @@ export async function addInlineComment(input: {
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const doc = await loadDocument(parsed.data.documentId, user.organizationId);
+  const doc = await loadDocument(parsed.data.documentId, user).catch(() => null);
+  if (!doc) return { ok: false, error: "Documento não encontrado." };
   const version = await db.documentVersion.findFirst({ where: { id: parsed.data.versionId, documentId: doc.id }, select: { id: true } });
   if (!version) return { ok: false, error: "Versão não encontrada." };
   const comment = await db.comment.create({
@@ -559,6 +561,7 @@ export async function deleteComment(commentId: string): Promise<ActionResult> {
   const comment = await db.comment.findUnique({ where: { id: commentId }, include: { document: true } });
   if (!comment) return { ok: false, error: "Comentário não encontrado." };
   const access = await getProjectAccess(user, comment.document.projectId);
+  if (!access.canView) return { ok: false, error: "Comentário não encontrado." };
   if (comment.authorId !== user.id && !access.canManage) return { ok: false, error: "Só quem escreveu ou o responsável pelo projeto pode excluir." };
   await db.comment.delete({ where: { id: commentId } });
   await audit({
@@ -578,6 +581,7 @@ export async function toggleCommentResolved(commentId: string): Promise<ActionRe
   const comment = await db.comment.findUnique({ where: { id: commentId }, include: { document: true } });
   if (!comment) return { ok: false, error: "Comentário não encontrado." };
   const access = await getProjectAccess(user, comment.document.projectId);
+  if (!access.canView) return { ok: false, error: "Comentário não encontrado." };
   if (!access.canEdit && comment.authorId !== user.id) return { ok: false, error: "Sem permissão." };
   await db.comment.update({ where: { id: commentId }, data: { resolved: !comment.resolved } });
   revalidatePath(`/documents/${comment.documentId}`);
