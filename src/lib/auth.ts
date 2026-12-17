@@ -48,9 +48,11 @@ export const getSessionUser = cache(async (): Promise<{ user: CurrentUser; locke
   if (!session) return null;
   const user = await db.user.findUnique({
     where: { id: session.userId },
-    select: { id: true, name: true, email: true, role: true, department: true, active: true, organizationId: true },
+    select: { id: true, name: true, email: true, role: true, department: true, active: true, organizationId: true, passwordChangedAt: true },
   });
   if (!user || !user.active) return null;
+  // Senha trocada depois que esta sessão foi criada (o horário do token é em segundos inteiros).
+  if (user.passwordChangedAt && (session.issuedAt ?? 0) < Math.floor(user.passwordChangedAt.getTime() / 1000)) return null;
   const billing = await getBillingState(user.organizationId);
   return {
     user: { id: user.id, name: user.name, email: user.email, role: user.role, department: user.department, organizationId: user.organizationId },

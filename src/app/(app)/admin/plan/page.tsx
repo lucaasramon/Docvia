@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Check, Minus } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
@@ -121,10 +122,10 @@ export default async function PlanPage() {
           </ul>
           {planKey !== "EMPRESARIAL" && (
             <p className="border-t border-slate-100 p-5 text-sm text-slate-600">
-              Precisa de mais? Fale com a Docvia em{" "}
-              <a className="font-medium text-brand-700 underline" href="mailto:contato@docvia.com?subject=Mudan%C3%A7a%20de%20plano">
-                contato@docvia.com
-              </a>{" "}
+              Precisa de mais? Fale com a Docvia pelo{" "}
+              <Link className="font-medium text-brand-700 underline" href="/contato">
+                formulário de contato
+              </Link>{" "}
               para mudar de plano.
             </p>
           )}

@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { createSession, getSessionUser, hashPassword } from "@/lib/auth";
+import { LEGAL } from "@/lib/legal";
 import { cancelSubscription, startCheckout, type Cycle, type PayablePlan } from "@/lib/billing";
 import { MercadoPagoError } from "@/lib/mercadopago";
 import { checkRateLimit, registerHit } from "@/lib/rate-limit";
@@ -29,6 +30,7 @@ const signUpSchema = z.object({
   password: z.string().min(8, "A senha precisa ter ao menos 8 caracteres."),
   plan: planSchema,
   cycle: cycleSchema,
+  terms: z.literal("on", { message: "É preciso aceitar os Termos de Uso e a Política de Privacidade." }),
 });
 
 export type SignUpState = { error: string; values: { company: string; name: string; email: string } } | null;
@@ -68,7 +70,7 @@ export async function signUpAndCheckout(_prev: SignUpState, formData: FormData):
 
   const passwordHash = await hashPassword(password);
   const { org, admin } = await db.$transaction(async (tx) => {
-    const org = await tx.organization.create({ data: { name: company, plan, billingMode: "ASSINATURA" } });
+    const org = await tx.organization.create({ data: { name: company, plan, billingMode: "ASSINATURA", termsAcceptedAt: new Date(), termsVersion: LEGAL.version } });
     const admin = await tx.user.create({ data: { organizationId: org.id, name, email, role: "ADMIN", passwordHash } });
     return { org, admin };
   });

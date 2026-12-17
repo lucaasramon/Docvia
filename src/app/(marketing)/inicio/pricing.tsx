@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, Minus } from "lucide-react";
 import { PLANS, type PlanKey } from "@/lib/plans";
 
-const CONTACT = "mailto:contato@docvia.com?subject=Quero%20conhecer%20a%20Docvia";
+const CONTACT = "/contato";
 
 type Plan = {
   name: string;

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { limitBlock } from "@/lib/plan";
-import { hashPassword, requireAdmin, requireUser, verifyPassword } from "@/lib/auth";
+import { createSession, hashPassword, requireAdmin, requireUser, verifyPassword } from "@/lib/auth";
 import type { ActionResult } from "./types";
 
 const createUserSchema = z.object({
@@ -78,6 +78,8 @@ export async function changeOwnPassword(_prev: ActionResult | null, formData: Fo
   if (!(await verifyPassword(parsed.data.current, record.passwordHash))) {
     return { ok: false, error: "Senha atual incorreta." };
   }
-  await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(parsed.data.next) } });
+  await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(parsed.data.next), passwordChangedAt: new Date() } });
+  // Encerra as outras sessões e mantém esta.
+  await createSession({ id: user.id, role: user.role });
   return { ok: true, message: "Senha alterada com sucesso." };
 }

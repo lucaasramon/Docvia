@@ -22,7 +22,7 @@ import { Logo } from "@/components/logo";
 import { Pricing } from "./pricing";
 import { Story } from "./story";
 
-const CONTACT = "mailto:contato@docvia.com?subject=Quero%20conhecer%20a%20Docvia";
+const CONTACT = "/contato";
 
 export const metadata: Metadata = {
   title: { absolute: "Docvia · Documentação de projetos com versão, revisão e assinatura" },
@@ -477,6 +477,12 @@ function Footer() {
           </a>
           <Link href="/login" className="hover:text-brand-600">
             Entrar
+          </Link>
+          <Link href="/termos" className="hover:text-brand-600">
+            Termos
+          </Link>
+          <Link href="/privacidade" className="hover:text-brand-600">
+            Privacidade
           </Link>
         </div>
       </div>

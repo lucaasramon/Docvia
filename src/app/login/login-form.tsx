@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { login } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input } from "@/components/ui/form";
@@ -16,6 +17,11 @@ export function LoginForm({ next }: { next?: string }) {
       <Field label="Senha" htmlFor="password">
         <Input id="password" name="password" type="password" autoComplete="current-password" required autoFocus={!!state} />
       </Field>
+      <p className="-mt-2 text-right text-sm">
+        <Link href="/esqueci-senha" className="text-brand-600 hover:underline">
+          Esqueci minha senha
+        </Link>
+      </p>
       <FormError message={state?.error} />
       <Button type="submit" size="lg" className="w-full justify-center" disabled={pending}>
         {pending ? "Entrando..." : "Entrar"}

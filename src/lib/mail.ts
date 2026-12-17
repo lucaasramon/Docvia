@@ -17,7 +17,7 @@ const DEFAULT_FROM = "Docvia <onboarding@resend.dev>";
 
 export type MailResult = { status: "ENVIADO" | "NAO_CONFIGURADO" | "FALHOU"; error?: string };
 
-async function sendWithResend(message: { to: string; subject: string; html: string; text: string }): Promise<MailResult> {
+async function sendWithResend(message: { to: string; subject: string; html: string; text: string; reply_to?: string }): Promise<MailResult> {
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetch("https://api.resend.com/emails", {
@@ -40,10 +40,18 @@ async function sendWithResend(message: { to: string; subject: string; html: stri
   }
 }
 
-export async function sendMail({ to, subject, organizationId, ...content }: EmailContent & { to: string; subject: string; organizationId?: string }): Promise<MailResult> {
+export async function sendMail({
+  to,
+  subject,
+  organizationId,
+  secretLink,
+  replyTo,
+  ...content
+}: EmailContent & { to: string; subject: string; organizationId?: string; /** O link dá acesso à conta: não vai para o registro. */ secretLink?: boolean; /** Para onde vai a resposta. */ replyTo?: string }): Promise<MailResult> {
   const html = emailLayout(content);
-  const result: MailResult = isMailConfigured() ? await sendWithResend({ to, subject, html, text: emailText(content) }) : { status: "NAO_CONFIGURADO" };
-  await db.emailLog.create({ data: { organizationId: organizationId ?? null, to, subject, html, status: result.status, error: result.error ?? null } });
+  const result: MailResult = isMailConfigured() ? await sendWithResend({ to, subject, html, text: emailText(content), reply_to: replyTo }) : { status: "NAO_CONFIGURADO" };
+  const logged = secretLink && content.button ? emailLayout({ ...content, button: { ...content.button, url: "#link-nao-registrado" } }) : html;
+  await db.emailLog.create({ data: { organizationId: organizationId ?? null, to, subject, html: logged, status: result.status, error: result.error ?? null } });
   return result;
 }
 

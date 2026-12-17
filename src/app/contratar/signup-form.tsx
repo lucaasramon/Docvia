@@ -98,6 +98,20 @@ export function SignUpForm({ initialPlan, initialCycle }: { initialPlan: Payable
             </dd>
           </div>
         </dl>
+        <label className="mt-4 flex cursor-pointer gap-2 text-sm text-slate-600">
+          <input type="checkbox" name="terms" required defaultChecked={!!state} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600" />
+          <span>
+            Li e aceito os{" "}
+            <a href="/termos" target="_blank" className="text-brand-600 underline">
+              Termos de Uso
+            </a>{" "}
+            e a{" "}
+            <a href="/privacidade" target="_blank" className="text-brand-600 underline">
+              Política de Privacidade
+            </a>
+            .
+          </span>
+        </label>
         <div className="mt-4">
           <FormError message={state?.error} />
         </div>

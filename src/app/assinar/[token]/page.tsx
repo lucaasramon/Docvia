@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/legal-links";
 import type { Metadata } from "next";
 import { CheckCircle2, Clock, Download, FileText, Hourglass, Link2Off, XCircle } from "lucide-react";
 import { db } from "@/lib/db";
@@ -177,6 +178,10 @@ export default async function SignPage({ params }: PageProps<"/assinar/[token]">
             </p>
           </section>
           <p className="px-1 text-[11px] break-all text-slate-400">Impressão digital do conteúdo (SHA-256): {request.contentHash}</p>
+          <p className="px-1 text-[11px] text-slate-500">
+            Ao assinar, registramos seu nome, data, hora, endereço IP e navegador como comprovação.
+          </p>
+          <LegalLinks className="px-1" />
         </aside>
       </main>
     </div>

@@ -5,7 +5,7 @@ import { SignJWT, jwtVerify } from "jose";
 export const SESSION_COOKIE = "docvia_session";
 export const SESSION_DURATION_MS = 8 * 60 * 60 * 1000; // 8h (um expediente)
 
-export type SessionPayload = { userId: string; role: string };
+export type SessionPayload = { userId: string; role: string; issuedAt?: number };
 
 function getKey() {
   const secret = process.env.AUTH_SECRET;
@@ -28,7 +28,7 @@ export async function decryptSession(token?: string): Promise<SessionPayload | n
   try {
     const { payload } = await jwtVerify(token, getKey(), { algorithms: ["HS256"] });
     if (typeof payload.userId !== "string") return null;
-    return { userId: payload.userId, role: String(payload.role) };
+    return { userId: payload.userId, role: String(payload.role), issuedAt: payload.iat };
   } catch {
     return null;
   }
