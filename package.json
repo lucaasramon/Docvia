@@ -63,7 +63,7 @@
     "@types/sanitize-html": "^2.16.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"
